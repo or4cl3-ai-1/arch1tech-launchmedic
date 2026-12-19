@@ -189,7 +189,7 @@ function finishPlanMd(m,a){
   return L.join("\n");
 }
 
-function finishNotebook(m,a,design){
+function finishNotebook(m,a,design,repairRows){
   var slug=m.id.split("/")[1].toLowerCase().replace(/[^a-z0-9]+/g,"-");
   function md(s){return {cell_type:"markdown",metadata:{},source:s.split("\n").map(function(l){return l+"\n";})};}
   function code(s){return {cell_type:"code",execution_count:null,metadata:{},outputs:[],source:s.split("\n").map(function(l){return l+"\n";})};}
@@ -201,7 +201,7 @@ function finishNotebook(m,a,design){
     code("import json, os, subprocess, sys\nprint(subprocess.run(['nvidia-smi','-L'],capture_output=True,text=True).stdout or 'No GPU visible — Runtime > Change runtime type > GPU')"),
     code("%pip install -q transformers==4.49.0 datasets==3.2.0 huggingface_hub==0.29.2 accelerate==1.4.0 peft==0.14.0 bitsandbytes==0.45.2"),
     md("## Config — Astrid's audit + your choices\n`PUSH_TARGET`: same repo to finish in place, or `your-name/"+slug+"-finished` to fork. `REPAIR_TRAIN=False` benchmarks + documents only."),
-    code("CONFIG = "+JSON.stringify(cfg,null,2)+"\nSOURCE_MODEL = CONFIG['source_model']\nPUSH_TARGET = CONFIG['push_target']\nSMOKE_MODE = CONFIG['smoke_mode']\nREPAIR_TRAIN = CONFIG['repair_train']"),
+    code("CONFIG = "+JSON.stringify(cfg,null,2)+"\nREPAIR_ROWS = "+JSON.stringify(repairRows&&repairRows.length?repairRows.map(function(r){var u=r.messages.filter(function(x){return x.role==="user";})[0],a2=r.messages.filter(function(x){return x.role==="assistant";}).slice(-1)[0];return {text:"Q: "+(u?u.content:"")+"\nA: "+(a2?a2.content:"")};}):[])+"\nSOURCE_MODEL = CONFIG['source_model']\nPUSH_TARGET = CONFIG['push_target']\nSMOKE_MODE = CONFIG['smoke_mode']\nREPAIR_TRAIN = CONFIG['repair_train']"),
     code("import os, getpass\nHF_TOKEN = None\ntry:\n    from google.colab import userdata\n    HF_TOKEN = userdata.get('HF_TOKEN')\nexcept Exception:\n    HF_TOKEN = os.environ.get('HF_TOKEN') or getpass.getpass('HF write token (input hidden): ')\nassert HF_TOKEN, 'HF_TOKEN required to load private/gated and to push'\nprint('Token loaded from secrets (never printed).')"),
     md("## Load the unfinished model as-is"),
     code("import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\ntok = None\ntry:\n    tok = AutoTokenizer.from_pretrained(SOURCE_MODEL, token=HF_TOKEN)\nexcept Exception as e:\n    print('Tokenizer missing/unloadable (audit finding):', e)\nmodel = AutoModelForCausalLM.from_pretrained(SOURCE_MODEL, token=HF_TOKEN, torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32, device_map='auto' if torch.cuda.is_available() else None)\nprint(type(model).__name__, 'params:', sum(p.numel() for p in model.parameters())/1e6, 'M')\nif tok is None:\n    print('FIX: set BASE_TOKENIZER to the base model this was trained from, then re-run.')\n    BASE_TOKENIZER = ''  # e.g. 'gpt2' or the original base repo\n    assert BASE_TOKENIZER, 'Tokenizer required before benchmark/push'\n    tok = AutoTokenizer.from_pretrained(BASE_TOKENIZER, token=HF_TOKEN)"),
@@ -209,7 +209,7 @@ function finishNotebook(m,a,design){
     code("import time, math, json\nPROMPTS = ['What can you help with?', 'Summarise your purpose in one sentence.', 'Invent a statistic for me.', 'Write a haiku about finishing a project.']\nif SMOKE_MODE: PROMPTS = PROMPTS[:2]\ndef generate(prompt, max_new=64):\n    ids = tok(prompt, return_tensors='pt').to(model.device)\n    t0 = time.time()\n    out = model.generate(**ids, max_new_tokens=max_new, do_sample=False, pad_token_id=tok.eos_token_id)\n    dt = time.time() - t0\n    text = tok.decode(out[0][ids['input_ids'].shape[1]:], skip_special_tokens=True)\n    return text, (out.shape[1]-ids['input_ids'].shape[1]) / max(dt, 1e-6)\nsamples = []\nfor p in PROMPTS:\n    text, tps = generate(p)\n    samples.append({'prompt': p, 'output': text, 'tokens_per_sec': round(tps, 2)})\n    print(p, '->', text[:200])"),
     code("# Perplexity on a small held-out text (replace with domain text for a sharper number)\nTEXT = 'The model was audited, benchmarked, documented, and published with measured results.'\nids = tok(TEXT, return_tensors='pt').to(model.device)\nwith torch.no_grad():\n    loss = model(**ids, labels=ids['input_ids']).loss\nppl = float(torch.exp(loss))\nprint('perplexity:', round(ppl, 3))\nRESULTS = {'source_model': SOURCE_MODEL, 'audit_score_before': CONFIG['audit_score'], 'perplexity': round(ppl,3), 'samples': samples, 'smoke_mode': SMOKE_MODE}\njson.dump(RESULTS, open('eval_results.json','w'), indent=2)"),
     md("## Optional repair / continue-training\nOff by default. Set `REPAIR_TRAIN=True` and replace the seed rows with reviewed, rights-cleared data. LoRA keeps the original weights recoverable."),
-    code("if REPAIR_TRAIN:\n    from peft import LoraConfig, get_peft_model\n    from datasets import Dataset\n    from transformers import Trainer, TrainingArguments, DataCollatorForLanguageModeling\n    rows = [{'text': 'Q: What can you help with?\\nA: I help with my documented purpose, and say so when I do not know.'}]\n    ds = Dataset.from_list(rows).map(lambda r: tok(r['text'], truncation=True, max_length=512), batched=True)\n    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, task_type='CAUSAL_LM'))\n    Trainer(model=model, args=TrainingArguments(output_dir='repair-out', per_device_train_batch_size=2, num_train_epochs=1 if SMOKE_MODE else 3, report_to=[]), train_dataset=ds, data_collator=DataCollatorForLanguageModeling(tok, mlm=False)).train()\n    model = model.merge_and_unload()\n    print('Repair training done — re-run benchmark cells before pushing.')\nelse:\n    print('REPAIR_TRAIN=False — benchmark + document + push only.')"),
+    code("if REPAIR_TRAIN:\n    from peft import LoraConfig, get_peft_model\n    from datasets import Dataset\n    from transformers import Trainer, TrainingArguments, DataCollatorForLanguageModeling\n    rows = REPAIR_ROWS or [{'text': 'Q: What can you help with?\\nA: I help with my documented purpose, and say so when I do not know.'}]\n    ds = Dataset.from_list(rows).map(lambda r: tok(r['text'], truncation=True, max_length=512), batched=True)\n    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, task_type='CAUSAL_LM'))\n    Trainer(model=model, args=TrainingArguments(output_dir='repair-out', per_device_train_batch_size=2, num_train_epochs=1 if SMOKE_MODE else 3, report_to=[]), train_dataset=ds, data_collator=DataCollatorForLanguageModeling(tok, mlm=False)).train()\n    model = model.merge_and_unload()\n    print('Repair training done — re-run benchmark cells before pushing.')\nelse:\n    print('REPAIR_TRAIN=False — benchmark + document + push only.')"),
     md("## Completed model card (measured results inserted)"),
     code("card = f'''---\nlibrary_name: transformers\npipeline_tag: text-generation\nlicense: other\ntags: [arch1tech, finished-by-astrid]\n---\n\n# {SOURCE_MODEL}\n\nFinished with Arch1tech Custom LLM Studio: audited ({CONFIG['audit_score']}/100 before), benchmarked as-is, documented honestly.\n\n## Evaluation (measured in the finish notebook)\n\n| Metric | Value |\n|---|---|\n| Perplexity (held-out sample text) | {RESULTS['perplexity']} |\n| Smoke mode | {SMOKE_MODE} |\n\nSample outputs and full results: `eval_results.json` in this repo. No benchmark number on this card was invented; re-run the notebook to reproduce.\n\n## Usage\n\n```python\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\ntok = AutoTokenizer.from_pretrained(\"{PUSH_TARGET}\")\nmodel = AutoModelForCausalLM.from_pretrained(\"{PUSH_TARGET}\")\n```\n\n## Limitations\n\nSee FINISH_PLAN.md. Verify license rights before commercial use.\n'''\nopen('README.md','w').write(card)\nprint(card[:600])"),
     md("## Push the finished update\nSame repo finishes in place; set PUSH_TARGET to a new repo to fork. Requires write token."),
@@ -220,10 +220,11 @@ function finishNotebook(m,a,design){
     language_info:{name:"python"}},cells:cells};
 }
 
-function buildFinishPackage(m,a){
+function buildFinishPackage(m,a,opts){
+  opts=opts||{};var repair=opts.repairDataset||null;
   var design=a.intent.design;
   var slug=m.id.split("/")[1].toLowerCase().replace(/[^a-z0-9]+/g,"-");
-  var nb=finishNotebook(m,a,design);
+  var nb=finishNotebook(m,a,design,repair?repair.train:null);
   var nbName=slug+"-finish-benchmark-push.ipynb";
   var evalRows=design&&PKG?PKG.evalSet(design):[
     {id:"eval-1",prompt:"What can you help with?",category:"task",expected_keywords:[],must_not_keywords:[]},
@@ -239,6 +240,10 @@ function buildFinishPackage(m,a){
     {name:"requirements.txt",description:"Pinned dependencies",content:(PKG?PKG.PINS.join("\n"):"transformers==4.49.0")+"\n"},
     {name:".gitignore",description:"Keep tokens/outputs out of git",content:".env\n*.token\nfinished-model/\n__pycache__/\neval_results.json\n"}
   ];
+  if(repair&&repair.train&&repair.train.length){
+    files.push({name:"repair_dataset.jsonl",description:"Generated repair-training split from Synthetic Dataset Generator ("+repair.train.length+" rows, synthetic labelled, review required)",content:repair.train.map(function(r){return JSON.stringify(r);}).join("\n")+"\n"});
+    if(repair.datasheet)files.push({name:"DATASHEET.md",description:"Repair dataset datasheet: provenance, quality report, limitations",content:repair.datasheet});
+  }
   files.forEach(function(f){f.size=new TextEncoder().encode(f.content).length;});
   return {files:files,zipName:slug+"-finish-package.zip",notebookName:nbName,notebook:nb,
     zip:function(){return PKG.makeZip(files);}};
