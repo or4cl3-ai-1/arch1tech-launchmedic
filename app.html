@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arch1tech App — Sign in | Dashboard</title>
+<link rel="icon" type="image/jpeg" href="assets/arch1tech-logo.jpg">
+<link rel="apple-touch-icon" href="assets/arch1tech-logo.jpg">
+<meta property="og:title" content="Arch1tech 2.0 — The prompt is the product">
+<meta property="og:description" content="Sign in to your Arch1tech workspace. Talk to Astrid, manage your agents, Launch Medic inside.">
+<meta property="og:image" content="assets/arch1tech-logo.jpg">
+<meta name="theme-color" content="#09090E">
+<meta name="description" content="Arch1tech app: sign up, sign in, and your dashboard for Astrid agent plans and Launch Medic. Beta account saved on this device; cloud accounts coming.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#09090E;--bg2:#0D0D15;--surface:#14141C;--surface2:#1B1B26;--line:#23232f;--ink:#E8EEF4;--muted:#8B95A8;--cyan:#3EB8D8;--violet:#6B5FD4;--pink:#C45B9A;--gold:#D4A05A;--grad:linear-gradient(100deg,var(--cyan),var(--violet) 62%,var(--pink))}
+*{box-sizing:border-box}body{margin:0;font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:radial-gradient(720px 380px at 82% 0%,rgba(107,95,212,.24),transparent 62%),radial-gradient(620px 340px at 8% 0%,rgba(62,184,216,.15),transparent 60%),var(--bg);line-height:1.6;min-height:100vh}
+a{color:var(--cyan)}h1,h2,h3{line-height:1.15;margin:0 0 .5rem}h1{font-size:2rem;letter-spacing:-.02em}h1 em,h2 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}h2{font-size:1.45rem}h3{font-size:1.05rem}p{margin:.4rem 0 1rem}.muted{color:var(--muted)}.small{font-size:.88rem}.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+header{background:rgba(9,9,14,.94);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;backdrop-filter:blur(8px)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:11px;font-weight:700;color:var(--ink);text-decoration:none;font-size:1.08rem}
+.logo img{width:46px;height:46px;object-fit:cover;object-position:center 32%;border-radius:10px;border:1px solid var(--line);background:#000}
+.logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.navlinks{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.navlinks a{color:var(--muted);text-decoration:none;font-size:.93rem}.navlinks a:hover{color:var(--cyan)}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin:0 0 8px}
+.btn{display:inline-block;background:var(--grad);color:#fff;border:0;border-radius:10px;padding:12px 20px;font-weight:700;font-size:1rem;cursor:pointer;text-decoration:none;text-align:center;box-shadow:0 8px 26px rgba(107,95,212,.32)}
+.btn:hover{filter:brightness(1.12)}.btn.secondary{background:transparent;border:1.5px solid var(--violet);color:var(--ink);box-shadow:none}.btn.light{background:var(--surface2);color:var(--ink);border:1.5px solid var(--line);box-shadow:none}.btn.block{display:block;width:100%}.btn.smallbtn{padding:8px 14px;font-size:.92rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 10px 34px rgba(0,0,0,.32)}
+.grid{display:grid;gap:16px}.grid2,.grid3,.stats{grid-template-columns:1fr}
+@media(min-width:820px){.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr 1fr 1fr}.stats{grid-template-columns:repeat(4,1fr)}h1{font-size:2.6rem}.auth-grid{grid-template-columns:1.05fr .95fr!important}}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:var(--bg2);color:var(--ink)}
+input:focus{outline:2px solid var(--cyan);border-color:transparent}
+.error{color:#ff9db1;font-size:.9rem;margin-top:4px;display:none}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600;background:var(--surface2);color:var(--cyan);border:1px solid var(--violet)}
+.pill.grey{color:var(--muted);border-color:var(--line)}.pill.gold{color:var(--gold);border-color:var(--gold)}
+.hidden{display:none!important}
+.tabs{display:flex;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px}
+.tabs button{flex:1;border:0;border-radius:8px;padding:11px;font:inherit;font-weight:700;cursor:pointer;background:transparent;color:var(--muted)}
+.tabs button.active{background:var(--grad);color:#fff}
+.pw-wrap{position:relative}.pw-wrap button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:inherit;font-size:.85rem;cursor:pointer}
+.notice{background:var(--surface2);border:1.5px solid var(--gold);border-radius:12px;padding:14px 16px}
+.banner{display:none;border-radius:12px;padding:16px 18px;margin:18px 0;border:1.5px solid var(--cyan);background:var(--surface)}.banner.show{display:block}
+.stat-num{font-size:2rem;font-weight:700;line-height:1.1}
+.agent-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0;background:var(--bg2)}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap}.rowbtns button{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:7px 12px;font:inherit;font-size:.9rem;cursor:pointer}
+main{padding:42px 0 56px}
+.auth-grid{display:grid;gap:28px;align-items:center}
+.auth-logo{width:min(300px,78vw);aspect-ratio:1;object-fit:cover;border-radius:22px;border:1px solid var(--line);box-shadow:0 24px 70px rgba(107,95,212,.28);justify-self:center;background:#000}
+footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted);padding:32px 0}footer a{color:var(--cyan)}
+.footer-brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.footer-brand img{width:64px;height:64px;object-fit:cover;border-radius:50%;border:1px solid var(--line);background:#000}
+/* Loader */
+#loader{position:fixed;inset:0;z-index:100;background:radial-gradient(720px 420px at 50% 30%,rgba(107,95,212,.32),transparent 62%),radial-gradient(560px 320px at 20% 80%,rgba(62,184,216,.18),transparent 60%),var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:1;transition:opacity .45s ease}
+#loader.leaving{opacity:0;pointer-events:none}
+.loader-inner{max-width:420px;width:100%}
+.loader-logo{width:150px;height:150px;object-fit:cover;border-radius:24px;border:1px solid var(--line);background:#000;box-shadow:0 24px 70px rgba(107,95,212,.4);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+.loader-bar{height:8px;background:var(--surface2);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:22px 0 12px}
+.loader-bar>div{height:100%;width:0;background:var(--grad);border-radius:99px;transition:width .35s ease}
+#loader-status{font-family:"IBM Plex Mono",ui-monospace,monospace;color:var(--cyan);font-size:.92rem;min-height:1.5em}
+.circuit{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.circuit i{width:9px;height:9px;border-radius:50%;background:var(--cyan);opacity:.25;animation:blink 1.2s infinite}
+.circuit i:nth-child(2){background:var(--violet);animation-delay:.2s}.circuit i:nth-child(3){background:var(--pink);animation-delay:.4s}.circuit i:nth-child(4){background:var(--gold);animation-delay:.6s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+#dashboard{animation:rise .5s ease}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.loader-logo,.circuit i,#dashboard{animation:none}#loader{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo — circuit A inside a gear">Arch<span>1tech</span>&nbsp;2.0</a>
+    <nav class="navlinks">
+      <a href="index.html">Home</a><a href="index.html#astrid">Astrid free plan</a><a href="index.html#launch-medic">Launch Medic</a><a href="index.html#pricing">Pricing</a><a href="compare.html">Compare</a><a href="blog.html">Blog</a><a href="faq.html">FAQ</a>
+      <span id="nav-auth"><a href="app.html">Sign in</a> <a class="btn smallbtn" href="app.html#signup">Get started free</a></span>
+    </nav>
+  </div>
+</header>
+
+<!-- Loading transition -->
+<div id="loader" class="hidden" role="status" aria-live="polite" aria-label="Loading your Arch1tech workspace">
+  <div class="loader-inner">
+    <img class="loader-logo" src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">
+    <p class="eyebrow" style="margin-top:20px">Arch1tech 2.0 · The prompt is the product</p>
+    <div class="loader-bar"><div id="loader-progress"></div></div>
+    <p id="loader-status">Loading your workspace…</p>
+    <div class="circuit" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<main>
+<!-- ============ AUTH ============ -->
+<section id="auth" class="wrap">
+  <div class="auth-grid">
+    <div>
+      <p class="eyebrow">Arch1tech app</p>
+      <h1>Your agents, <em>one workspace.</em></h1>
+      <p class="muted" style="font-size:1.08rem">Sign up free, talk to Astrid, and keep every agent plan, Launch Medic request, and upgrade in one dashboard. Free forever. They killed their free plans.</p>
+      <ul class="muted">
+        <li>Free $0 · Starter $15/month · Pro $30/month · Founders Pass $250, limited to 25</li>
+        <li>Launch Medic inside: free diagnosis, $99 first 20 fixes, then $149</li>
+        <li>Builder-stack integrations coming: GitHub, Hugging Face, E2B, Colab, Kaggle, Unsloth</li>
+      </ul>
+      <p><a href="index.html#astrid">Continue as guest — try the Astrid free plan first</a></p>
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" id="tab-signup" class="active">Sign up</button>
+        <button type="button" id="tab-signin">Sign in</button>
+      </div>
+      <p class="notice small"><strong>Beta account — saved on this device.</strong> Your account and password hash stay in this browser only and are never sent anywhere. Cloud accounts coming, so use a password you can afford to lose access to if you clear this browser.</p>
+      <div id="auth-banner" class="banner" role="status"></div>
+
+      <form id="signup-form" novalidate>
+        <label for="su-name">Name</label>
+        <input id="su-name" type="text" autocomplete="name" placeholder="Your name">
+        <p class="error" id="err-su-name">Please enter your name.</p>
+        <label for="su-email">Email</label>
+        <input id="su-email" type="email" autocomplete="email" placeholder="you@example.com">
+        <p class="error" id="err-su-email">Please enter a valid email.</p>
+        <label for="su-password">Password</label>
+        <div class="pw-wrap"><input id="su-password" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" data-toggle="su-password">Show</button></div>
+        <p class="error" id="err-su-password">Password needs at least 8 characters.</p>
+        <p class="error" id="err-su-exists">An account with this email already exists on this device. Sign in instead.</p>
+        <p style="margin-top:18px"><button type="submit" class="btn block">Create free account</button></p>
+        <p class="small muted">Free forever, no card. By signing up you agree to the <a href="terms.html">terms</a> and <a href="privacy.html">privacy</a> notes.</p>
+      </form>
+
+      <form id="signin-form" class="hidden" novalidate>
+        <label for="si-email">Email</label>
+        <input id="si-email" type="email" autocomplete="email" placeholder="you@example.com">
+        <p class="error" id="err-si-email">Please enter a valid email.</p>
+        <label for="si-password">Password</label>
+        <div class="pw-wrap"><input id="si-password" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" data-toggle="si-password">Show</button></div>
+        <p class="error" id="err-si-password">Please enter your password.</p>
+        <p class="error" id="err-si-match">No account on this device matches that email and password. Check both, or sign up — beta accounts live only in the browser where they were created.</p>
+        <p style="margin-top:18px"><button type="submit" class="btn block">Sign in</button></p>
+      </form>
+      <p class="small muted" style="text-align:center"><a href="index.html#astrid">Continue as guest / try Astrid free plan</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DASHBOARD ============ -->
+<section id="dashboard" class="wrap hidden">
+  <p class="eyebrow">Arch1tech dashboard</p>
+  <h1 id="dash-greeting">Welcome back</h1>
+  <p class="muted"><span id="dash-plan" class="pill">Free plan</span> <span class="pill grey">Beta account — saved on this device</span></p>
+  <div id="dash-banner" class="banner" role="status"></div>
+
+  <div class="grid stats" style="margin:22px 0">
+    <div class="card"><p class="eyebrow">Saved agents</p><p class="stat-num" id="stat-agents">0</p><p class="small muted">Astrid plans on this device</p></div>
+    <div class="card"><p class="eyebrow">Launch Medic</p><p class="stat-num" id="stat-medic">0</p><p class="small muted">Diagnosis requests saved</p></div>
+    <div class="card"><p class="eyebrow">Plan</p><p class="stat-num" id="stat-plan" style="font-size:1.5rem;padding-top:6px">Free</p><p class="small muted" id="stat-plan-note">$0 forever</p></div>
+    <div class="card"><p class="eyebrow">Integrations</p><p class="stat-num" style="font-size:1.5rem;padding-top:6px">6 coming</p><p class="small muted">GitHub · HF · E2B · Colab · Kaggle · Unsloth</p></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>My agents</h2>
+    <p id="dash-agent-empty" class="muted">No saved agents yet. Astrid builds your first plan in about a minute, free.</p>
+    <div id="dash-agent-list"></div>
+    <p style="margin-top:16px"><a class="btn" href="index.html#astrid">Create an agent with Astrid</a></p>
+  </div>
+
+  <div class="grid grid2" style="margin-bottom:16px">
+    <div class="card">
+      <h2>Launch Medic</h2>
+      <p class="muted">Your existing app, fixed. Free diagnosis first, price confirmed before payment: $99 launch promotion for the first 20 customers, then $149. Rescue Plus $195.</p>
+      <div id="dash-medic-list"></div>
+      <p><a class="btn secondary" href="index.html#launch-medic">Get a free diagnosis</a></p>
+    </div>
+    <div class="card">
+      <h2>Upgrade</h2>
+      <p class="muted">Starter <strong>$15/month</strong> · Pro <strong>$30/month</strong> · Founders Pass <strong>$250 one-time, limited to 25</strong> · Custom build <strong>$149</strong>, a new agent built for you in 7 days.</p>
+      <div class="rowbtns">
+        <button type="button" data-buy="starter15">Starter $15</button>
+        <button type="button" data-buy="pro30">Pro $30</button>
+        <button type="button" data-buy="founders250">Founders $250</button>
+        <button type="button" data-buy="customBuild">Custom $149</button>
+      </div>
+      <p class="small muted" style="margin-top:12px"><a href="index.html#pricing">Compare plans</a></p>
+    </div>
+  </div>
+
+  <h2>Integrations <span class="pill gold">Coming</span></h2>
+  <p class="muted">The builder stack, not another canvas. Each ships when it works, labelled coming until then. <a href="roadmap.html">Full roadmap</a></p>
+  <div class="grid grid3" id="integration-cards" style="margin-bottom:16px"></div>
+
+  <div class="card">
+    <h2>Account settings</h2>
+    <p class="muted small">Beta account stored only in this browser. Cloud accounts coming.</p>
+    <label for="set-name">Name</label>
+    <input id="set-name" type="text" autocomplete="name">
+    <label for="set-email">Email</label>
+    <input id="set-email" type="email" disabled>
+    <div class="rowbtns" style="margin-top:16px">
+      <button type="button" id="set-save">Save name</button>
+      <button type="button" id="set-export">Export my data JSON</button>
+      <button type="button" id="set-signout">Sign out</button>
+      <button type="button" id="set-delete" style="color:#ff9db1">Delete local account</button>
+    </div>
+    <p class="small muted" id="set-note"></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark — dual-profile brain disc"><p style="margin:0"><strong style="color:var(--ink)">Arch1tech 2.0</strong> by Or4cl3 AI Solutions.<br><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:1.15rem;color:#C7D2E0">The prompt is the product.</span></p></div>
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin:14px 0"><a href="index.html">Home</a><a href="app.html">App</a><a href="faq.html">FAQ</a><a href="compare.html">Compare</a><a href="blog.html">Blog</a><a href="roadmap.html">Roadmap</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+    <p>Contact: <a href="mailto:dgroves003@gmail.com">dgroves003@gmail.com</a></p>
+  </div>
+</footer>
+
+<script>
+/* ============================================================
+   CONFIG
+   Stripe: paste Payment Links (same slots as index.html).
+   Supabase (future cloud auth): fill URL + anon key when the
+   project exists and swap local beta auth for Supabase Auth.
+   Never put secret keys (sk_... / service_role) in this file.
+   ============================================================ */
+var CONFIG = {
+  contactEmail: "dgroves003@gmail.com",
+  stripePaymentLinks: { starter15:"", pro30:"", founders250:"", customBuild:"", launchFix99:"", launchRescue149:"", rescuePlus195:"" },
+  supabase: { url: "", anonKey: "" } /* empty = local beta auth */
+};
+var TIER_LABELS={starter15:"Arch1tech Starter ($15/month)",pro30:"Arch1tech Pro ($30/month)",founders250:"Arch1tech Founders Pass ($250 one-time, limited to 25)",customBuild:"Custom build ($149, a new agent, built for you)"};
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function read(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch(e){return f;}}
+function remove(k){try{localStorage.removeItem(k);}catch(e){}}
+
+/* ---------- Local beta accounts (hashed, device-only) ---------- */
+var USERS_KEY="arch1tech_users", SESSION_KEY="arch1tech_session";
+function users(){return read(USERS_KEY,{});}
+function saveUsers(u){store(USERS_KEY,u);}
+function session(){return read(SESSION_KEY,null);}
+function currentUser(){var s=session();if(!s||!s.email)return null;var u=users()[s.email];return u?{email:s.email,name:u.name,plan:u.plan||"Free",createdAt:u.createdAt}:null;}
+function randomSalt(){
+  var a=new Uint8Array(16);
+  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);
+  else for(var i=0;i<a.length;i++)a[i]=Math.floor(Math.random()*256);
+  return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");
+}
+function hashPassword(password,salt){
+  var text=salt+"::"+password;
+  if(window.crypto&&crypto.subtle&&window.TextEncoder){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(text)).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){return ("0"+b.toString(16)).slice(-2);}).join("");
+    });
+  }
+  /* Fallback for non-secure contexts: still never store plaintext. */
+  var h=5381;for(var i=0;i<text.length;i++){h=((h<<5)+h+text.charCodeAt(i))>>>0;}
+  return Promise.resolve("fallback-"+h.toString(16)+"-"+text.length);
+}
+function validEmail(e){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);}
+function showErr(id,on){$(id).style.display=on?"block":"none";return !on;}
+
+/* ---------- Tabs + password toggles ---------- */
+function setTab(which){
+  $("tab-signup").classList.toggle("active",which==="signup");
+  $("tab-signin").classList.toggle("active",which==="signin");
+  $("signup-form").classList.toggle("hidden",which!=="signup");
+  $("signin-form").classList.toggle("hidden",which!=="signin");
+}
+$("tab-signup").addEventListener("click",function(){setTab("signup");});
+$("tab-signin").addEventListener("click",function(){setTab("signin");});
+document.querySelectorAll("[data-toggle]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    var input=$(btn.getAttribute("data-toggle"));
+    var show=input.type==="password";
+    input.type=show?"text":"password";
+    btn.textContent=show?"Hide":"Show";
+  });
+});
+
+/* ---------- Loader transition ---------- */
+var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function runLoader(steps,done){
+  var loader=$("loader"),bar=$("loader-progress"),status=$("loader-status");
+  loader.classList.remove("hidden","leaving");
+  var total=reduced?250:2100, per=total/steps.length, i=0;
+  function tick(){
+    if(i<steps.length){
+      status.textContent=steps[i];
+      bar.style.width=Math.round(((i+1)/steps.length)*100)+"%";
+      i++;setTimeout(tick,per);
+    }else{
+      loader.classList.add("leaving");
+      setTimeout(function(){loader.classList.add("hidden");loader.classList.remove("leaving");bar.style.width="0";done&&done();},reduced?30:460);
+    }
+  }
+  tick();
+}
+function enterDashboard(quick){
+  var plans=read("arch1tech_plans",[]), leads=read("launchmedic_leads",[]);
+  var steps=quick?
+    ["Restoring your session…","Loading your workspace…"]:
+    ["Loading your workspace…",
+     plans.length?("Restoring "+plans.length+" saved agent"+(plans.length===1?"":"s")+"…"):"Setting up your first workspace…",
+     "Checking your plan…",
+     leads.length?("Found "+leads.length+" Launch Medic request"+(leads.length===1?"":"s")+"…"):"Preparing Astrid…",
+     "Ready. The prompt is the product."];
+  runLoader(steps,function(){renderDashboard();});
+}
+
+/* ---------- Auth actions ---------- */
+$("signup-form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var name=$("su-name").value.trim(),email=$("su-email").value.trim().toLowerCase(),pw=$("su-password").value;
+  var ok=true;
+  ok=showErr("err-su-name",name.length<1)&&ok;
+  ok=showErr("err-su-email",!validEmail(email))&&ok;
+  ok=showErr("err-su-password",pw.length<8)&&ok;
+  var all=users();
+  ok=showErr("err-su-exists",!!all[email])&&ok;
+  if(!ok)return;
+  var salt=randomSalt();
+  hashPassword(pw,salt).then(function(hash){
+    all[email]={name:name,salt:salt,passwordHash:hash,plan:"Free",createdAt:new Date().toISOString()};
+    saveUsers(all);
+    store(SESSION_KEY,{email:email,signedInAt:new Date().toISOString()});
+    $("su-password").value="";
+    enterDashboard(false);
+  });
+});
+$("signin-form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var email=$("si-email").value.trim().toLowerCase(),pw=$("si-password").value;
+  var ok=true;
+  ok=showErr("err-si-email",!validEmail(email))&&ok;
+  ok=showErr("err-si-password",pw.length<1)&&ok;
+  if(!ok)return;
+  var u=users()[email];
+  if(!u){showErr("err-si-match",true);return;}
+  hashPassword(pw,u.salt).then(function(hash){
+    if(hash!==u.passwordHash){showErr("err-si-match",true);return;}
+    showErr("err-si-match",false);
+    store(SESSION_KEY,{email:email,signedInAt:new Date().toISOString()});
+    $("si-password").value="";
+    enterDashboard(false);
+  });
+});
+
+/* ---------- Dashboard ---------- */
+var INTEGRATIONS=[
+  ["GitHub","Export and deploy agent plans as repos."],
+  ["Hugging Face","Publish models and Spaces, measured evals only."],
+  ["E2B","Sandbox computer use: test agents with real execution."],
+  ["Google Colab","One-click notebook export, free GPU path."],
+  ["Kaggle","Notebook export and datasets."],
+  ["Unsloth","Fine-tuning recipes Astrid generates for your agent."]
+];
+function renderIntegrations(){
+  $("integration-cards").innerHTML=INTEGRATIONS.map(function(x){
+    return '<div class="card"><h3>'+esc(x[0])+' <span class="pill gold">Coming</span></h3><p class="muted small">'+esc(x[1])+'</p></div>';
+  }).join("");
+}
+function renderDashboard(){
+  var user=currentUser();
+  if(!user){$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");return;}
+  $("auth").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  var first=(user.name||"there").split(" ")[0];
+  $("dash-greeting").innerHTML="Welcome back, <em>"+esc(first)+"</em>";
+  $("dash-plan").textContent=user.plan+" plan";
+  $("stat-plan").textContent=user.plan;
+  $("stat-plan-note").textContent=user.plan==="Free"?"$0 forever":"See pricing for plan details";
+  $("set-name").value=user.name||"";
+  $("set-email").value=user.email;
+  $("nav-auth").innerHTML='<a href="app.html">Dashboard</a> <button type="button" class="btn smallbtn" id="nav-signout">Sign out</button>';
+  var ns=$("nav-signout");if(ns)ns.addEventListener("click",signOut);
+
+  var plans=read("arch1tech_plans",[]);
+  $("stat-agents").textContent=plans.length;
+  $("dash-agent-empty").style.display=plans.length?"none":"block";
+  $("dash-agent-list").innerHTML=plans.map(function(p){
+    var date=p.createdAt?new Date(p.createdAt).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}):"";
+    return '<div class="agent-row"><div><strong>'+esc(p.name||"My agent")+'</strong> <span class="pill">'+esc(p.status||"Free plan")+'</span><br><span class="muted">'+esc(p.job||"")+'</span><br><span class="small muted">Created '+esc(date)+(p.schedule?" · Schedule: "+esc(p.schedule):"")+'</span></div>'+
+      '<div class="rowbtns"><button type="button" data-export="'+esc(p.id)+'">Export JSON</button><button type="button" data-delete="'+esc(p.id)+'">Delete</button></div></div>';
+  }).join("");
+  $("dash-agent-list").querySelectorAll("[data-delete]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      store("arch1tech_plans",read("arch1tech_plans",[]).filter(function(p){return p.id!==btn.getAttribute("data-delete");}));
+      renderDashboard();
+    });
+  });
+  $("dash-agent-list").querySelectorAll("[data-export]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var p=read("arch1tech_plans",[]).filter(function(x){return x.id===btn.getAttribute("data-export");})[0];
+      if(p)exportJSON(p,"arch1tech-agent-plan.json");
+    });
+  });
+
+  var leads=read("launchmedic_leads",[]);
+  $("stat-medic").textContent=leads.length;
+  $("dash-medic-list").innerHTML=leads.length?leads.map(function(l){
+    var date=l.createdAt?new Date(l.createdAt).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}):"";
+    return '<div class="agent-row"><div><strong>'+esc(l.builtWith||"App")+' — '+esc(l.category||"Diagnosis")+'</strong><br><span class="muted small">'+esc((l.description||"").slice(0,140))+'</span><br><span class="small muted">Requested '+esc(date)+' · Free diagnosis, price confirmed before payment</span></div></div>';
+  }).join(""):'<p class="muted small">No diagnosis requests saved on this device yet.</p>';
+  renderIntegrations();
+  window.scrollTo(0,0);
+}
+function exportJSON(obj,filename){
+  var blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},500);
+}
+function signOut(){
+  remove(SESSION_KEY);
+  $("dashboard").classList.add("hidden");
+  $("auth").classList.remove("hidden");
+  $("nav-auth").innerHTML='<a href="app.html">Sign in</a> <a class="btn smallbtn" href="app.html#signup">Get started free</a>';
+  setTab("signin");
+  window.scrollTo(0,0);
+}
+$("set-signout").addEventListener("click",signOut);
+$("set-save").addEventListener("click",function(){
+  var user=currentUser();if(!user)return;
+  var name=$("set-name").value.trim();
+  if(!name){$("set-note").textContent="Name cannot be empty.";return;}
+  var all=users();all[user.email].name=name;saveUsers(all);
+  $("set-note").textContent="Saved on this device.";
+  renderDashboard();
+});
+$("set-export").addEventListener("click",function(){
+  var user=currentUser();if(!user)return;
+  exportJSON({account:{name:user.name,email:user.email,plan:user.plan,createdAt:user.createdAt},agents:read("arch1tech_plans",[]),launchMedicRequests:read("launchmedic_leads",[]),exportedAt:new Date().toISOString(),note:"Beta account data saved on this device. Password hash intentionally excluded."},"arch1tech-my-data.json");
+});
+$("set-delete").addEventListener("click",function(){
+  var user=currentUser();if(!user)return;
+  if(!window.confirm("Delete your local beta account on this device? Saved agent plans stay unless you delete them separately."))return;
+  var all=users();delete all[user.email];saveUsers(all);
+  signOut();
+});
+
+/* ---------- Upgrade buttons (Stripe-ready) ---------- */
+document.querySelectorAll("[data-buy]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    var tier=btn.getAttribute("data-buy");
+    var link=(CONFIG.stripePaymentLinks[tier]||"").trim();
+    if(link){window.location.href=link;return;}
+    var b=$("dash-banner");
+    b.innerHTML="<strong>Checkout for "+esc(TIER_LABELS[tier]||tier)+" is opening soon.</strong><br>Online payment is not switched on yet, so there is no card form here. To start now, request an invoice: <a href=\"mailto:"+CONFIG.contactEmail+"?subject="+encodeURIComponent("Invoice request: "+(TIER_LABELS[tier]||tier))+"\">email "+CONFIG.contactEmail+"</a> and we will confirm scope and price in writing before any payment.";
+    b.classList.add("show");b.scrollIntoView({behavior:"smooth",block:"center"});
+  });
+});
+
+/* ---------- Boot ---------- */
+if(location.hash==="#signin")setTab("signin");else setTab("signup");
+if(currentUser()){enterDashboard(true);}
+</script>
+</body>
+</html>
