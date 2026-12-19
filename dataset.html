@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synthetic Dataset Generator — Astrid generates training data · Arch1tech 2.0</title><meta name="description" content="Describe the model or paste a system prompt. Astrid infers use case, categories, format and size, then generates a synthetic training dataset locally: dedupe, PII scan, balance report, train/eval/test splits, datasheet, JSONL/Alpaca/ShareGPT/CSV exports. Optional BYO teacher model."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Synthetic Dataset Generator — The prompt is the product"><meta property="og:description" content="Description in, Astrid-designed synthetic training dataset out. Labelled, deduplicated, split, datasheet included."><meta property="og:image" content="assets/arch1tech-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css">
+<style>.out{max-height:380px}table.ds{width:100%;border-collapse:collapse}table.ds td,table.ds th{padding:6px 8px;border-bottom:1px solid #2a2a3a;vertical-align:top;text-align:left}</style></head><body>
+<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="llm-studio.html">LLM Studio</a><a href="dataset.html" aria-current="page">Dataset</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
+<main>
+<div class="hero"><div class="wrap"><p class="eyebrow">Synthetic Dataset Generator · Astrid generates the training data · No API key required</p>
+<h1>Describe the model.<br><em>Astrid generates its dataset.</em></h1>
+<p class="muted" style="font-size:1.1rem;max-width:820px">Same rule as LLM Studio: description and/or system prompt is the whole input. Astrid infers the use case, task categories, schema, difficulty mix, must/must-not behaviours, refusal cases, format requirements and recommended size — then generates diverse synthetic rows locally across core tasks, multi-turn, edge cases, refusals, format compliance and hard negatives. Quality pipeline included: dedupe, PII-pattern scan, balance report, train/eval/test splits with eval held out, and a datasheet.</p>
+<p><span class="pill">Runs 100% in your browser</span> <span class="pill grey">Synthetic scaffolding — human review required</span> <span class="pill gold">Model quality = dataset quality</span></p></div></div>
+
+<section><div class="wrap">
+<div class="card">
+<h2>1 · Describe the model</h2>
+<label for="d-name">Model name (optional — Astrid suggests one)</label>
+<input id="d-name" type="text" placeholder="e.g. TrailPad Support">
+<label for="d-desc">Description — what should this model do, for whom, in what tone?</label>
+<textarea id="d-desc" style="min-height:130px" placeholder="A support model for my booking app. Answers billing and refund questions from our policy, warm and concise, escalates safety issues to a human…"></textarea>
+<label for="d-sys">System prompt (optional)</label>
+<textarea id="d-sys" style="min-height:100px" placeholder="You are… Always… Never…"></textarea>
+<details style="margin:12px 0"><summary><strong>Optional grounding</strong> — seed examples and/or source text</summary>
+<label for="d-seeds">Seed examples (JSONL chat rows, Alpaca JSON lines, or User:/Assistant: blocks)</label>
+<textarea id="d-seeds" style="min-height:90px" placeholder='{"messages":[{"role":"user","content":"…"},{"role":"assistant","content":"…"}]}'></textarea>
+<label for="d-source">Source text / docs to ground rows in (policy, manual, FAQ…)</label>
+<textarea id="d-source" style="min-height:90px" placeholder="Paste source material you have rights to train on. Astrid generates grounded Q&amp;A rows from it, labelled as such."></textarea>
+</details>
+<div class="grid grid2">
+<div><label for="d-qty">Quantity</label>
+<select id="d-qty"><option value="0">Astrid's recommendation</option><option value="100">100 — smoke test</option><option value="500">500</option><option value="1000">1,000</option><option value="5000">5,000 — review burden warning</option></select></div>
+<div><label for="d-seed">Seed (reproducible)</label><input id="d-seed" type="number" value="42"></div>
+</div>
+<p class="small muted">Quantity warning: more unreviewed synthetic rows is not better. 100 proves the pipeline, 500–1,000 reviewed rows teach tone/format, 5,000 only helps if you actually review and diversify. Local rows are template scaffolding — shape, tone and refusal behaviour, not deep knowledge.</p>
+<div class="cta-row">
+<button class="btn" id="generate" type="button">Astrid, generate my dataset</button>
+<button class="btn secondary" id="example" type="button">Load example (TrailPad Support)</button>
+<button class="btn light" id="shuffle" type="button" disabled>Regenerate / shuffle seed</button>
+</div>
+<p class="small muted" id="status" role="status"></p>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2>Optional: teacher model (BYO key)</h2>
+<p class="muted">Higher-quality rows from a teacher model you pay for. Your key is used only in requests from your browser to the endpoint you set, stored only on this device if you tick remember, never sent to Arch1tech. <strong>Cost warning:</strong> batches bill to your provider account — start with 100 rows. Check the provider's terms for training-data rights before commercial use.</p>
+<div class="grid grid2">
+<div><label for="t-endpoint">OpenAI-compatible endpoint</label><input id="t-endpoint" type="text" value="https://api.groq.com/openai/v1/chat/completions"></div>
+<div><label for="t-model">Teacher model</label><input id="t-model" type="text" value="llama-3.3-70b-versatile"></div>
+</div>
+<label for="t-key">API key (BYO)</label>
+<input id="t-key" type="password" autocomplete="off" placeholder="Your key — browser-only">
+<label class="small"><input id="t-remember" type="checkbox" style="width:auto"> Remember key on this device (localStorage)</label>
+<div class="cta-row">
+<button class="btn secondary" id="teacher" type="button">Generate with teacher model</button>
+<button class="btn light" id="teacher-cancel" type="button" disabled>Cancel</button>
+<button class="btn light" id="teacher-clear" type="button">Clear key</button>
+</div>
+<p class="small muted" id="teacher-status" role="status"></p>
+</div>
+
+<div id="output" class="hidden">
+<div class="card" style="margin-top:16px">
+<h2>2 · Astrid's dataset design</h2>
+<div id="summary"></div>
+<h3 style="margin-top:18px">Quality pipeline report</h3>
+<div id="quality"></div>
+<h3 style="margin-top:18px">Preview</h3>
+<label for="filter">Filter by category</label>
+<select id="filter"><option value="">All categories</option></select>
+<p class="small muted">Showing up to 50 rows. Edit or delete rows here — exports and handoffs use the edited set, re-split so eval never leaks into train.</p>
+<div style="overflow-x:auto"><table class="ds"><thead><tr><th>Category</th><th>User</th><th>Assistant</th><th></th></tr></thead><tbody id="preview"></tbody></table></div>
+<h3 style="margin-top:18px">Exports &amp; handoffs</h3>
+<div class="cta-row">
+<button class="btn" id="dl-zip" type="button">Download dataset package (.zip)</button>
+<button class="btn secondary" id="dl-train" type="button">train.jsonl</button>
+<button class="btn secondary" id="dl-eval" type="button">eval.jsonl</button>
+<button class="btn secondary" id="dl-datasheet" type="button">datasheet.md</button>
+</div>
+<div class="cta-row">
+<button class="btn" id="use-studio" type="button">Use in Custom LLM Studio</button>
+<button class="btn secondary" id="use-hf" type="button">Use for HF finish repair</button>
+<button class="btn light" id="import-astrid" type="button">Import into Astrid</button>
+</div>
+<p class="small muted">“Use in Custom LLM Studio” attaches this dataset (train/eval/test + datasheet) so the Studio package embeds it instead of the small seed. “Use for HF finish repair” attaches it to the finish package's repair-training data. Handoffs are same-browser localStorage; very large datasets may exceed storage — the ZIP always works.</p>
+<h4>Package manifest</h4><div id="manifest"></div>
+<h4>Datasheet</h4><div class="out" id="datasheet"></div>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2>The honest line</h2>
+<p class="muted">Synthetic local rows are <strong>scaffolding/seed quality</strong>, labelled in every row's <code>_meta</code>. Human review is required; model quality is dataset quality. Teacher-generated rows need a rights/terms check with your provider. Nothing here is real-world data and nothing claims to be — the datasheet says so, with provenance, generation method, quality report and limitations.</p>
+<p class="small muted">Next steps: <a href="llm-studio.html">Custom LLM Studio</a> (design + train/benchmark/push package) · <a href="llm-studio.html#hf-finish">Finish a Hugging Face model</a> · <a href="docs.html">Docs</a></p>
+</div>
+</div></section>
+</main>
+<footer><div class="wrap footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><div><strong>Arch1tech 2.0</strong> by Or4cl3 AI Solutions<br><span class="small">The prompt is the product. · <a href="lab.html">Lab</a> · <a href="llm-studio.html">LLM Studio</a> · <a href="vibecodeai.html">VibeCodeAI</a> · <a href="astrid.html">Astrid</a> · <a href="docs.html">Docs</a></span></div></div></footer>
+<script src="assets/lab.js"></script>
+<script src="assets/llm-studio.js"></script>
+<script src="assets/llm-package.js"></script>
+<script src="assets/dataset-generator.js"></script>
+<script>
+var current=null,pkg=null,teacherPromise=null;
+function val(id){return $(id).value;}
+function input(){return {name:val("d-name"),description:val("d-desc"),systemPrompt:val("d-sys")};}
+function dl(text,name,type){var b=new Blob([text],{type:type||"text/plain"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);}
+function refreshExports(){
+  if(!current)return;
+  current.splits=DatasetGen.splitRows(current.rows,current.plan,current.config.seed);
+  pkg=DatasetGen.buildPackage(current);
+  $("manifest").innerHTML="<table class=\"ds\">"+pkg.files.map(function(f,i){
+    return "<tr><td><code>"+esc(f.name)+"</code><br><span class=\"small muted\">"+esc(f.description)+"</span></td>"+
+    "<td class=\"small muted\" style=\"white-space:nowrap\">"+(f.size/1024).toFixed(1)+" KB</td>"+
+    "<td><button class=\"btn secondary\" type=\"button\" data-dl=\""+i+"\">Download</button></td></tr>";}).join("")+"</table>";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dl]"),function(b){b.onclick=function(){var f=pkg.files[+b.getAttribute("data-dl")];dl(f.content,f.name);};});
+  $("datasheet").textContent=DatasetGen.datasheet(current);
+}
+function render(){
+  var plan=current.plan,q=current.quality;
+  $("summary").innerHTML="<p><span class=\"pill\">"+esc(plan.input.name)+"</span> <span class=\"pill grey\">"+esc(plan.useCase)+"</span> <span class=\"pill grey\">"+esc(plan.format.name)+"</span> <span class=\"pill gold\">"+current.rows.length.toLocaleString()+" rows</span></p>"+
+    "<h3>Astrid figured out</h3>"+plan.inferences.map(function(f){return "<div class=\"card\" style=\"margin:8px 0;padding:14px\"><strong>"+esc(f.label)+": "+esc(f.valueLabel)+"</strong> <span class=\"pill grey\">"+esc(f.confidence)+" confidence</span><p class=\"muted small\">"+esc(f.reasoning)+(f.evidence&&f.evidence.length?"<br>Evidence: \""+esc(f.evidence.join("\" · \""))+"\"":"")+"</p></div>";}).join("");
+  var bal=Object.keys(q.categoryBalance).map(function(k){return k+": "+q.categoryBalance[k];}).join(" · ");
+  $("quality").innerHTML="<ul>"+
+    "<li>Rows kept: <strong>"+q.keptRows.toLocaleString()+"</strong> of "+q.inputRows.toLocaleString()+" generated · exact duplicates removed "+q.exactDuplicatesRemoved+" · near duplicates "+q.nearDuplicatesRemoved+" · invalid "+q.invalidRemoved+" · duplicate rate "+q.duplicateRate+"%</li>"+
+    "<li>Splits: train <strong>"+current.splits.train.length+"</strong> · eval <strong>"+current.splits.eval.length+"</strong> · test <strong>"+current.splits.test.length+"</strong> (stratified, deduplicated before splitting — eval/test never in train)</li>"+
+    "<li>Category balance: "+esc(bal)+"</li>"+
+    "<li>Row length chars: min "+q.lengthChars.min+" · median "+q.lengthChars.median+" · p90 "+q.lengthChars.p90+" · max "+q.lengthChars.max+"</li>"+
+    "<li>PII-pattern scan: "+(Object.keys(q.piiWarnings).length?esc(JSON.stringify(q.piiWarnings))+" — review/remove":"no patterns detected (warning aid, not a guarantee)")+"</li>"+
+    "<li>Must-not leakage rows flagged: "+q.mustNotLeakageRows+"</li></ul>"+
+    (q.warnings.length?"<p class=\"notice\">"+esc(q.warnings.join(" "))+"</p>":"");
+  var cats={};current.rows.forEach(function(r){cats[r.category]=1;});
+  $("filter").innerHTML="<option value=\"\">All categories</option>"+Object.keys(cats).sort().map(function(c){return "<option value=\""+esc(c)+"\">"+esc(c)+"</option>";}).join("");
+  renderPreview();refreshExports();
+  $("output").classList.remove("hidden");$("shuffle").disabled=false;
+}
+function renderPreview(){
+  var f=val("filter");
+  var rows=current.rows.filter(function(r){return !f||r.category===f;}).slice(0,50);
+  $("preview").innerHTML=rows.map(function(r){
+    var u=r.messages.filter(function(m){return m.role==="user";})[0];
+    var a=r.messages.filter(function(m){return m.role==="assistant";}).slice(-1)[0];
+    return "<tr><td><span class=\"pill grey\">"+esc(r.category)+"</span><br><span class=\"small muted\">"+esc(r.difficulty)+" · "+esc(r._meta.source)+"</span></td>"+
+    "<td class=\"small\">"+esc(u?u.content.slice(0,220):"")+"</td><td class=\"small\">"+esc(a?a.content.slice(0,260):"")+"</td>"+
+    "<td style=\"white-space:nowrap\"><button class=\"btn light\" type=\"button\" data-edit=\""+esc(r.id)+"\">Edit</button> <button class=\"btn light\" type=\"button\" data-del=\""+esc(r.id)+"\">Delete</button></td></tr>";
+  }).join("")||"<tr><td colspan=\"4\" class=\"muted\">No rows in this category.</td></tr>";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-del]"),function(b){b.onclick=function(){
+    current.rows=current.rows.filter(function(r){return r.id!==b.getAttribute("data-del");});
+    current.quality.keptRows=current.rows.length;render();};});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-edit]"),function(b){b.onclick=function(){
+    var row=current.rows.filter(function(r){return r.id===b.getAttribute("data-edit");})[0];if(!row)return;
+    var a=row.messages.filter(function(m){return m.role==="assistant";}).slice(-1)[0];
+    var next=prompt("Edit assistant response (human review):",a?a.content:"");
+    if(next!=null&&a){a.content=next;row._meta.reviewed=true;render();}};});
+}
+$("filter").onchange=renderPreview;
+function generate(){
+  var inp=input();
+  if(!inp.description.trim()&&!inp.systemPrompt.trim()){$("status").textContent="Give Astrid a description or a system prompt first — either one works.";return;}
+  var qty=parseInt(val("d-qty"),10)||0;
+  current=DatasetGen.generate(inp,{quantity:qty||undefined,seed:parseInt(val("d-seed"),10)||42,
+    seedExamples:val("d-seeds"),sourceText:val("d-source")});
+  render();
+  $("status").textContent="Dataset ready: "+current.rows.length.toLocaleString()+" rows after the quality pipeline. Review the preview, then export or hand off to LLM Studio.";
+  $("output").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("generate").onclick=generate;
+$("example").onclick=function(){var e=DatasetGen.EXAMPLE;$("d-name").value=e.name;$("d-desc").value=e.description;$("d-sys").value=e.systemPrompt;generate();};
+$("shuffle").onclick=function(){$("d-seed").value=(parseInt(val("d-seed"),10)||42)+1;generate();};
+$("dl-zip").onclick=function(){if(!pkg)return;var b=new Blob([pkg.zip()],{type:"application/zip"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=pkg.zipName;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);};
+$("dl-train").onclick=function(){if(current)dl(DatasetGen.toJSONL(current.splits.train),"train.jsonl");};
+$("dl-eval").onclick=function(){if(current)dl(DatasetGen.toJSONL(current.splits.eval),"eval.jsonl");};
+$("dl-datasheet").onclick=function(){if(current)dl(DatasetGen.datasheet(current),"datasheet.md","text/markdown");};
+function handoff(key,kind,href,msg){
+  if(!current)return;
+  try{localStorage.setItem(key,JSON.stringify(DatasetGen.handoffPayload(current,kind)));}
+  catch(e){$("status").textContent="Dataset too large for browser handoff storage — download the ZIP and use train.jsonl directly, or generate fewer rows.";return;}
+  $("status").textContent=msg;
+  if(href)location.href=href;
+}
+$("use-studio").onclick=function(){handoff(DatasetGen.HANDOFF_KEY,"llm-studio","llm-studio.html#dataset-attached","Dataset attached — opening LLM Studio.");};
+$("use-hf").onclick=function(){handoff(DatasetGen.HF_REPAIR_KEY,"hf-repair","llm-studio.html#hf-finish","Repair dataset attached — opening HF finish.");};
+$("import-astrid").onclick=function(){if(!current)return;
+  try{localStorage.setItem("arch1tech_astrid_import",JSON.stringify(DatasetGen.buildAstridImport(current)));}
+  catch(e){$("status").textContent="Import failed: browser storage full.";return;}
+  location.href="astrid.html?import=dataset-generator";};
+/* teacher mode */
+try{var tk=localStorage.getItem("arch1tech_teacher_key");if(tk){$("t-key").value=tk;$("t-remember").checked=true;}}catch(e){}
+$("teacher-clear").onclick=function(){$("t-key").value="";$("t-remember").checked=false;try{localStorage.removeItem("arch1tech_teacher_key");}catch(e){}$("teacher-status").textContent="Teacher key cleared from this device.";};
+$("teacher-cancel").onclick=function(){if(teacherPromise&&teacherPromise.cancel)teacherPromise.cancel();$("teacher-status").textContent="Cancelling after the current batch…";};
+$("teacher").onclick=function(){
+  var inp=input();
+  if(!inp.description.trim()&&!inp.systemPrompt.trim()){$("teacher-status").textContent="Give Astrid a description or system prompt first.";return;}
+  var key=val("t-key").trim();
+  try{if($("t-remember").checked&&key)localStorage.setItem("arch1tech_teacher_key",key);else localStorage.removeItem("arch1tech_teacher_key");}catch(e){}
+  var qty=parseInt(val("d-qty"),10)||500;
+  $("teacher-cancel").disabled=false;
+  $("teacher-status").textContent="Teacher generating "+qty+" rows in batches — this bills your provider account…";
+  teacherPromise=DatasetGen.generateTeacher(inp,{apiKey:key,endpoint:val("t-endpoint").trim(),model:val("t-model").trim(),
+    quantity:qty,seed:parseInt(val("d-seed"),10)||42,
+    onProgress:function(done,total){$("teacher-status").textContent="Teacher rows: "+done+" / "+total+"…";}});
+  teacherPromise.then(function(res){
+    current=res;render();$("teacher-cancel").disabled=true;
+    $("teacher-status").textContent=(res.cancelled?"Cancelled. ":"Done. ")+res.rows.length.toLocaleString()+" teacher rows after quality pipeline. Review before training; check provider terms for training-data rights.";
+    $("output").scrollIntoView({behavior:"smooth",block:"start"});
+  }).catch(function(e){$("teacher-cancel").disabled=true;$("teacher-status").textContent=e.message;});
+};
+/* prefill from LLM Studio / HF finish request */
+try{var req=JSON.parse(localStorage.getItem(DatasetGen.REQUEST_KEY)||"null");
+  if(req){$("d-name").value=req.name||"";$("d-desc").value=req.description||"";$("d-sys").value=req.systemPrompt||"";
+    $("status").textContent="Prefilled from "+(req.from||"LLM Studio")+" — generate, review, then hand it back.";}}catch(e){}
+</script>
+</body></html>
