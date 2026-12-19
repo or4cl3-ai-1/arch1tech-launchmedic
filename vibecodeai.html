@@ -6,16 +6,16 @@
 <main>
 <div class="hero"><div class="wrap"><p class="eyebrow">VibeCodeAI · No API key required</p>
 <h1>Your design doc in.<br><em>Builder-ready prompts out.</em></h1>
-<p class="muted" style="font-size:1.1rem;max-width:800px">Paste a technical design document, PRD, or comprehensive system prompt. VibeCodeAI reads it, shows you what it understood, flags the gaps, and turns it into a master prompt plus a sequenced prompt set tailored for Lovable, Bolt.new, v0, Cursor, or Replit.</p>
-<p><span class="pill">Runs 100% in your browser</span> <span class="pill grey">Local parser beta</span> <span class="pill gold">The prompt is the product</span></p></div></div>
+<p class="muted" style="font-size:1.1rem;max-width:800px">Give Astrid a one-line description or a full design document. She reads it and fills out a complete product spec form — pitch, user, journey, feature specs, screens, data model, auth, integrations, design, acceptance tests, build order — tagging what came from you, what she inferred, and what she decided. Edit any field, then the prompt pack is written from the form, never by recycling your words back at you.</p>
+<p><span class="pill">Runs 100% in your browser</span> <span class="pill grey">Local synthesis beta</span> <span class="pill gold">The prompt is the product</span></p></div></div>
 
 <section><div class="wrap">
 <div class="card">
-<h2>1 · Your document</h2>
+<h2>1 · Describe it, or paste the document</h2>
 <label for="project-name">Project name</label>
 <input id="project-name" type="text" placeholder="e.g. TrailPad Booking">
 <label for="doc-input">Technical design document / system prompt / PRD</label>
-<textarea id="doc-input" style="min-height:300px" placeholder="Paste your full design document here. Headings and bullets help: Overview, Features, Pages, Data Model, Auth, Integrations, Design, Constraints, Acceptance Criteria."></textarea>
+<textarea id="doc-input" style="min-height:300px" placeholder="One line is enough: an app for tracking ferret feeding schedules with reminders. Or paste a full TDD / PRD / system prompt — headings and bullets help Astrid read it."></textarea>
 <p class="small muted"><span id="doc-count">0 characters · 0 words</span> · Your document never leaves this device.</p>
 <div class="cta-row">
 <button class="btn secondary" type="button" id="example-btn">Load example TDD</button>
@@ -41,28 +41,18 @@
 </select>
 <label class="check"><input type="checkbox" id="guardrails" checked><span><strong>Honesty guardrails</strong><br><span class="muted small">No fake metrics/testimonials, example data labelled, no hard-coded secrets, honest empty states.</span></span></label>
 <label class="check"><input type="checkbox" id="mobile-first" checked><span><strong>Mobile-first</strong><br><span class="muted small">Design for a phone screen first, verify at 390px, tap targets at least 44px.</span></span></label>
-<div class="cta-row"><button class="btn" type="button" id="generate-btn">Understand it &amp; build my prompt pack</button><button class="btn secondary" type="button" id="import-astrid-btn" disabled>Import into Astrid</button></div>
-<p class="small muted">Direct import: send the understood document and prompt pack straight into Astrid (Mission mode) — no copy-paste, no API key. Enabled once your document is parsed.</p>
+<div class="cta-row"><button class="btn" type="button" id="generate-btn">Astrid, fill the spec form &amp; write my prompts</button><button class="btn secondary" type="button" id="import-astrid-btn" disabled>Import into Astrid</button></div>
+<p class="small muted">Direct import: send Astrid's filled spec form and prompt pack straight into Astrid (Mission mode) — no copy-paste, no API key. Enabled once she has filled the form.</p>
 <p class="small muted" id="status" role="status"></p>
 </div>
 
 <div class="card understood hidden" id="understood-card" style="margin-top:18px">
-<h2>What VibeCodeAI understood</h2>
-<p class="muted">Extraction, not magic: a local parser pulled this from your document. Edit anything wrong or missing — the prompt pack regenerates from exactly what's here.</p>
+<h2>Astrid's spec form — filled from your input</h2>
+<p class="muted">This form is the proof of synthesis. Every field is populated and tagged: <strong>from your input</strong>, <strong>Astrid inferred</strong> (with confidence), or <strong>Astrid decision</strong> (a default she chose where you were silent). Edit anything, add or remove rows — the prompts regenerate from this form, not from your raw text. An empty field means Astrid failed, and the form will say so.</p>
 <div id="gaps"></div>
-<label for="u-overview">Overview / purpose</label><textarea id="u-overview"></textarea>
-<div class="grid grid2">
-<div><label for="u-features">Features (one per line)</label><textarea id="u-features"></textarea></div>
-<div><label for="u-pages">Pages / screens (one per line)</label><textarea id="u-pages"></textarea></div>
-<div><label for="u-data">Data model (one entity per line)</label><textarea id="u-data"></textarea></div>
-<div><label for="u-auth">Auth &amp; roles (one per line)</label><textarea id="u-auth"></textarea></div>
-<div><label for="u-integrations">Integrations (one per line)</label><textarea id="u-integrations"></textarea></div>
-<div><label for="u-design">Design / branding (one per line)</label><textarea id="u-design"></textarea></div>
-<div><label for="u-stack">Tech stack mentioned (one per line)</label><textarea id="u-stack"></textarea></div>
-<div><label for="u-constraints">Constraints / non-goals (one per line)</label><textarea id="u-constraints"></textarea></div>
-</div>
-<label for="u-acceptance">Acceptance criteria (one per line)</label><textarea id="u-acceptance"></textarea>
-<div class="cta-row"><button class="btn secondary" type="button" id="regen-btn">Regenerate pack from edits</button></div>
+<div id="spec-form"></div>
+<div class="cta-row"><button class="btn secondary" type="button" id="regen-btn">Regenerate prompts from this form</button></div>
+<p class="small muted" id="form-status" role="status"></p>
 </div>
 
 <div class="card hidden" id="pack-card" style="margin-top:18px">
@@ -78,7 +68,7 @@
 <div id="prompts"></div>
 </div>
 
-<p class="notice" style="margin-top:18px"><strong>Honest beta line:</strong> VibeCodeAI's understanding is local extraction from your document's structure — headings, bullets, tables, keywords — not a cloud model reading between the lines. That's why the understood panel is editable and gaps are flagged instead of papered over. Optional AI refinement is coming later; it is not required and no API key is needed today. If the builder gets stuck anyway, <a href="index.html#launch-medic">Launch Medic</a> does a free diagnosis inside Arch1tech.</p>
+<p class="notice" style="margin-top:18px"><strong>Honest beta line:</strong> Astrid's synthesis here is local — domain knowledge, document structure, and inference rules in your browser — not a cloud model reading between the lines. That is exactly why every field is shown, tagged, and editable, and why an overlap guard rewrites any 8+ word run copied from your input. Optional teacher-model refinement may come later; it is not required and no API key is needed today. If the builder gets stuck anyway, <a href="index.html#launch-medic">Launch Medic</a> does a free diagnosis inside Arch1tech.</p>
 </div></section>
 </main>
 <footer><div class="wrap"><div class="footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><p><strong style="color:var(--ink)">Arch1tech 2.0</strong> by Or4cl3 AI Solutions.<br><em>The prompt is the product.</em></p></div><nav class="navlinks" style="margin:14px 0"><a href="index.html">Home</a><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="docs.html">Docs</a><a href="sigma.html">Σ-Matrix</a><a href="ooml.html">OOML</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav><p>Launch Medic is the supplemental offer inside Arch1tech: free diagnosis, $99 first 20 fixes, then $149.</p></div></footer>
@@ -138,7 +128,7 @@ var EXAMPLE=[
 "- Guides can check in a booking by QR code",
 "- Confirmation email arrives after payment"
 ].join("\n");
-var currentDoc=null,currentPack=null;
+var currentDoc=null,currentPack=null,currentSpec=null;
 function lines(id){return $(id).value.split("\n").map(function(s){return s.trim();}).filter(Boolean);}
 function setLines(id,arr){$(id).value=(arr||[]).join("\n");}
 function count(){var v=$("doc-input").value;$("doc-count").textContent=v.length.toLocaleString()+" characters · "+(v.trim()?v.trim().split(/\s+/).length:0).toLocaleString()+" words";}
@@ -146,10 +136,132 @@ $("doc-input").addEventListener("input",count);
 $("example-btn").onclick=function(){$("doc-input").value=EXAMPLE;$("project-name").value="TrailPad";count();$("status").textContent="Example TDD loaded (labelled example data). Hit generate.";generate();};
 $("clear-btn").onclick=function(){$("doc-input").value="";count();};
 $("file-input").addEventListener("change",function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("doc-input").value=String(r.result||"");count();$("status").textContent="Loaded "+f.name+" locally. Nothing was uploaded.";};r.readAsText(f);});
-function collectDoc(){return{title:$("project-name").value.trim(),overview:$("u-overview").value.trim(),features:lines("u-features"),pages:lines("u-pages"),data:lines("u-data"),auth:lines("u-auth"),integrations:lines("u-integrations"),design:lines("u-design"),stack:lines("u-stack"),constraints:lines("u-constraints"),acceptance:lines("u-acceptance"),gaps:currentDoc?currentDoc.gaps:[]};}
+function tagHtml(m){
+  if(!m)return "";
+  var label=m.source==="input"?"from your input":(m.source==="decision"?"Astrid decision":"Astrid inferred");
+  var conf=m.source==="input"?"":(" · "+m.confidence+" confidence");
+  return ' <span class="pill '+(m.source==="input"?"":"gold")+'" title="'+esc(m.why||"")+'">'+label+conf+'</span>'+(m.why?'<span class="small muted"> '+esc(m.why)+'</span>':"");
+}
+function fieldHtml(id,label,value,m,rows){
+  return '<label for="'+id+'">'+label+tagHtml(m)+'</label>'+(rows?'<textarea id="'+id+'" data-spec="'+id+'">'+esc(value||"")+'</textarea>':'<input id="'+id+'" data-spec="'+id+'" type="text" value="'+esc(value||"")+'">');
+}
+function rowListHtml(listId,label,rows,m,rowFn){
+  return '<h3 style="margin:22px 0 4px">'+label+tagHtml(m)+'</h3><div id="rows-'+listId+'">'+rows.map(rowFn).join("")+'</div><div class="cta-row"><button class="btn light" type="button" data-add="'+listId+'">Add row</button></div>';
+}
+function simpleRow(listId,value){
+  return '<div class="spec-row" data-row="'+listId+'" style="display:flex;gap:8px;margin:8px 0"><textarea data-cell="value" style="flex:1;min-height:52px">'+esc(value||"")+'</textarea><button class="btn light" type="button" data-remove title="Remove row">Remove</button></div>';
+}
+function featureRow(f){
+  f=f||{name:"",behaviour:"",ui:"",states:""};
+  return '<div class="spec-row" data-row="features" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0">'
+    +'<label>Feature name</label><input type="text" data-cell="name" value="'+esc(f.name)+'">'
+    +'<label>Behaviour</label><textarea data-cell="behaviour">'+esc(f.behaviour)+'</textarea>'
+    +'<label>Interface elements</label><textarea data-cell="ui" style="min-height:52px">'+esc(f.ui)+'</textarea>'
+    +'<label>States (empty / loading / error / success)</label><textarea data-cell="states" style="min-height:52px">'+esc(f.states)+'</textarea>'
+    +'<div class="cta-row"><button class="btn light" type="button" data-remove>Remove feature</button></div></div>';
+}
+function screenRow(s){
+  s=s||{name:"",purpose:"",components:""};
+  return '<div class="spec-row" data-row="screens" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0">'
+    +'<label>Screen / page name</label><input type="text" data-cell="name" value="'+esc(s.name)+'">'
+    +'<label>Purpose</label><textarea data-cell="purpose" style="min-height:52px">'+esc(s.purpose)+'</textarea>'
+    +'<label>Components on this screen</label><textarea data-cell="components" style="min-height:52px">'+esc(s.components)+'</textarea>'
+    +'<div class="cta-row"><button class="btn light" type="button" data-remove>Remove screen</button></div></div>';
+}
+function entityRow(e){
+  e=e||{name:"",fields:"",relationships:""};
+  return '<div class="spec-row" data-row="entities" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0">'
+    +'<label>Entity name</label><input type="text" data-cell="name" value="'+esc(e.name)+'">'
+    +'<label>Fields</label><textarea data-cell="fields" style="min-height:52px">'+esc(e.fields)+'</textarea>'
+    +'<label>Relationships</label><textarea data-cell="relationships" style="min-height:52px">'+esc(e.relationships)+'</textarea>'
+    +'<div class="cta-row"><button class="btn light" type="button" data-remove>Remove entity</button></div></div>';
+}
+function integrationRow(i){
+  i=i||{name:"",purpose:""};
+  return '<div class="spec-row" data-row="integrations" style="display:flex;gap:8px;margin:8px 0"><input type="text" data-cell="name" value="'+esc(i.name)+'" style="flex:1" aria-label="Integration name"><textarea data-cell="purpose" style="flex:2;min-height:52px" aria-label="Integration purpose">'+esc(i.purpose)+'</textarea><button class="btn light" type="button" data-remove>Remove</button></div>';
+}
+var ROW_FACTORIES={journey:function(){return simpleRow("journey","");},features:function(){return featureRow(null);},
+  screens:function(){return screenRow(null);},components:function(){return simpleRow("components","");},
+  entities:function(){return entityRow(null);},integrations:function(){return integrationRow(null);},
+  constraints:function(){return simpleRow("constraints","");},nonGoals:function(){return simpleRow("nonGoals","");},
+  acceptance:function(){return simpleRow("acceptance","");},buildOrder:function(){return simpleRow("buildOrder","");}};
+function renderSpecForm(spec){
+  var m=spec.meta||{};
+  var target=$("target").value;
+  var html="";
+  html+=fieldHtml("f-name","Product name",spec.name,m.name,false);
+  html+=fieldHtml("f-pitch","One-line pitch",spec.pitch,m.pitch,true);
+  html+=fieldHtml("f-user","Target user",spec.targetUser,m.targetUser,true);
+  html+=fieldHtml("f-problem","Problem it removes",spec.problem,m.problem,true);
+  html+=rowListHtml("journey","User journey",spec.journey,m.journey,function(j){return simpleRow("journey",j);});
+  html+=rowListHtml("features","Features — behaviour, interface, states",spec.features,m.features,featureRow);
+  html+=rowListHtml("screens","Screens / pages",spec.screens,m.screens,screenRow);
+  html+=rowListHtml("components","Shared components",spec.components,m.components,function(c){return simpleRow("components",c);});
+  html+=rowListHtml("entities","Data entities and fields",spec.entities,m.entities,entityRow);
+  html+=fieldHtml("f-auth","Auth and roles",spec.auth,m.auth,true);
+  html+=rowListHtml("integrations","Integrations — name and job",spec.integrations,m.integrations,integrationRow);
+  html+=fieldHtml("f-design","Design direction",spec.design,m.design,true);
+  html+=fieldHtml("f-tech","Tech / stack for the selected builder",(spec.tech||{})[target]||"",m.tech,true);
+  html+=rowListHtml("constraints","Hard constraints",spec.constraints,m.constraints,function(c){return simpleRow("constraints",c);});
+  html+=rowListHtml("nonGoals","Explicit non-goals",spec.nonGoals,m.nonGoals,function(c){return simpleRow("nonGoals",c);});
+  html+=rowListHtml("acceptance","Acceptance tests",spec.acceptance,m.acceptance,function(c){return simpleRow("acceptance",c);});
+  html+=rowListHtml("buildOrder","Build order",spec.buildOrder,m.buildOrder,function(c){return simpleRow("buildOrder",c);});
+  $("spec-form").innerHTML=html;
+  $("spec-form").querySelectorAll("[data-add]").forEach(function(b){b.onclick=function(){
+    var list=b.getAttribute("data-add");
+    $("rows-"+list).insertAdjacentHTML("beforeend",ROW_FACTORIES[list]());
+    wireRemoveButtons();};});
+  wireRemoveButtons();
+  var empty=VibeCodeAI.emptyFields(spec);
+  $("gaps").innerHTML=(spec.decisions.length?spec.decisions.map(function(d){return '<p class="gap"><strong>Astrid decision:</strong> '+esc(d.replace(/^Astrid decision:\s*/,""))+'</p>';}).join(""):"")
+    +(empty.length?'<p class="gap" style="border-color:#e5484d"><strong>Astrid failed to fill:</strong> '+esc(empty.join(", "))+' — fill these in the form before generating.</p>'
+      :'<p class="gap" style="border-color:#39d98a">Every field filled. Nothing left for the builder to invent silently.</p>');
+}
+function wireRemoveButtons(){
+  $("spec-form").querySelectorAll("[data-remove]").forEach(function(b){b.onclick=function(){
+    var row=b.closest(".spec-row");if(row)row.remove();};});
+}
+function collectRows(listId,cells){
+  var out=[];
+  document.querySelectorAll('[data-row="'+listId+'"]').forEach(function(row){
+    if(cells.length===1){var v=row.querySelector('[data-cell="value"]').value.trim();if(v)out.push(v);return;}
+    var obj={},any=false;
+    cells.forEach(function(c){var el=row.querySelector('[data-cell="'+c+'"]');obj[c]=el?el.value.trim():"";if(obj[c])any=true;});
+    if(any)out.push(obj);
+  });
+  return out;
+}
+function collectSpec(){
+  var base=currentSpec||{};
+  var tech=Object.assign({},base.tech||{});
+  tech[$("target").value]=$("f-tech").value.trim();
+  var spec={name:$("f-name").value.trim()||"Untitled Product",pitch:$("f-pitch").value.trim(),
+    targetUser:$("f-user").value.trim(),problem:$("f-problem").value.trim(),
+    journey:collectRows("journey",["value"]),
+    features:collectRows("features",["name","behaviour","ui","states"]),
+    screens:collectRows("screens",["name","purpose","components"]),
+    components:collectRows("components",["value"]),
+    entities:collectRows("entities",["name","fields","relationships"]),
+    auth:$("f-auth").value.trim(),
+    integrations:collectRows("integrations",["name","purpose"]),
+    design:$("f-design").value.trim(),tech:tech,stackMentioned:base.stackMentioned||[],
+    constraints:collectRows("constraints",["value"]),nonGoals:collectRows("nonGoals",["value"]),
+    acceptance:collectRows("acceptance",["value"]),buildOrder:collectRows("buildOrder",["value"]),
+    decisions:base.decisions||[],meta:base.meta||{},domain:base.domain||"generic"};
+  spec.emptyFields=VibeCodeAI.emptyFields(spec);
+  return spec;
+}
+function collectDoc(){
+  var spec=currentSpec?collectSpec():null;
+  var d=spec?VibeCodeAI.specToDoc(spec):{title:$("project-name").value.trim(),overview:"",features:[],pages:[],data:[],auth:[],integrations:[],design:[],stack:[],constraints:[],acceptance:[],gaps:[]};
+  d.rawText=$("doc-input").value;
+  return d;
+}
 function renderPack(){
-  var d=collectDoc();
-  currentPack=VibeCodeAI.buildPack(d,{target:$("target").value,mode:$("mode").value,guardrails:$("guardrails").checked,mobileFirst:$("mobile-first").checked,projectName:$("project-name").value.trim()||d.title});
+  var spec=collectSpec();currentSpec=spec;
+  var empty=spec.emptyFields;
+  $("form-status").textContent=empty.length?("Astrid failed to fill: "+empty.join(", ")+". Fill those fields, then regenerate."):"Form complete — every field filled. Prompts below were written from this form.";
+  currentPack=VibeCodeAI.buildPack(collectDoc(),{target:$("target").value,mode:$("mode").value,guardrails:$("guardrails").checked,mobileFirst:$("mobile-first").checked,projectName:spec.name,spec:spec,rawText:$("doc-input").value});
   $("pack-title").textContent=currentPack.projectName+" — prompt pack for "+currentPack.targetName;
   $("pack-notes").textContent=currentPack.notes+" Paste the master prompt first, then each sequenced prompt in order, verifying after each one.";
   $("prompts").innerHTML=currentPack.prompts.map(function(p,i){
@@ -166,20 +278,20 @@ function renderPack(){
 }
 function generate(){
   var text=$("doc-input").value.trim();
-  if(text.length<40){$("status").textContent="Paste a design document first — or tap Load example TDD to test in one tap.";return;}
+  if(text.length<12){$("status").textContent="Describe it in a sentence, paste a design document, or tap Load example TDD to test in one tap.";return;}
   currentDoc=VibeCodeAI.parseDoc(text);
-  if(!$("project-name").value.trim()&&currentDoc.title)$("project-name").value=currentDoc.title;
-  $("u-overview").value=currentDoc.overview||"";
-  ["features","pages","data","auth","integrations","design","stack","constraints","acceptance"].forEach(function(k){setLines("u-"+k,currentDoc[k]);});
-  $("gaps").innerHTML=currentDoc.gaps.length?currentDoc.gaps.map(function(g){return '<p class="gap"><strong>Gap:</strong> '+esc(g)+'</p>';}).join(""):'<p class="gap" style="border-color:#39d98a">No major gaps flagged — features, pages, data, auth, design and acceptance criteria all found.</p>';
+  currentSpec=VibeCodeAI.synthesize(currentDoc,text,{projectName:$("project-name").value.trim()});
+  if(!$("project-name").value.trim())$("project-name").value=currentSpec.name;
+  renderSpecForm(currentSpec);
   $("understood-card").classList.remove("hidden");
   renderPack();
   $("import-astrid-btn").disabled=false;
-  $("status").textContent="Understood: "+currentDoc.features.length+" features, "+currentDoc.pages.length+" pages, "+currentDoc.data.length+" data entities. Review the panel, then copy your prompts.";
+  $("status").textContent="Astrid filled the form: "+currentSpec.features.length+" feature specs, "+currentSpec.screens.length+" screens, "+currentSpec.entities.length+" entities, "+currentSpec.acceptance.length+" acceptance tests. Overlap guard rewrote "+currentPack.overlap.before+" recycled phrase(s); "+currentPack.overlap.after+" remain. Edit any field, then regenerate.";
   $("understood-card").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function importIntoAstrid(){
+  if(currentSpec)renderPack();
   if(!currentDoc||!currentPack){$("status").textContent="Generate the prompt pack first, then import into Astrid.";return;}
   var payload=VibeCodeAI.buildAstridImport(collectDoc(),currentPack,$("doc-input").value,{source:"vibecodeai"});
   try{localStorage.setItem(VibeCodeAI.ASTRID_IMPORT_KEY,JSON.stringify(payload));}
@@ -194,8 +306,9 @@ $("import-astrid-btn").onclick=importIntoAstrid;
 $("import-astrid-btn-2").onclick=importIntoAstrid;
 $("generate-btn").onclick=generate;
 $("regen-btn").onclick=function(){renderPack();$("pack-card").scrollIntoView({behavior:"smooth",block:"start"});};
-["target","mode","guardrails","mobile-first"].forEach(function(id){$(id).addEventListener("change",function(){if(currentDoc)renderPack();});});
+["target","mode","guardrails","mobile-first"].forEach(function(id){$(id).addEventListener("change",function(){if(currentSpec){if(id==="target"&&currentSpec.tech)$("f-tech").value=currentSpec.tech[$("target").value]||"";renderPack();}});});
 $("download-btn").onclick=function(){
+  if(currentSpec)renderPack();
   if(!currentPack)return;
   var md=VibeCodeAI.packToMarkdown(currentPack,collectDoc());
   var b=new Blob([md],{type:"text/markdown"});var a=document.createElement("a");
@@ -203,6 +316,7 @@ $("download-btn").onclick=function(){
   setTimeout(function(){URL.revokeObjectURL(a.href);},500);
 };
 $("save-btn").onclick=function(){
+  if(currentSpec)renderPack();
   if(!currentPack)return;
   var d=collectDoc(),md=VibeCodeAI.packToMarkdown(currentPack,d);
   var packs=read("arch1tech_vibecodeai_packs",[]);
