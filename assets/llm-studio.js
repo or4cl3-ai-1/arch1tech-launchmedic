@@ -14,7 +14,9 @@ var USE_CASES={
   "domain":{name:"Domain expert",knowledge:"high",examples:["Answer a specialist question with caveats","Cite the source document section","Flag when a question is outside the domain"]},
   "agent":{name:"Agent / tool-use",knowledge:"medium",examples:["Choose the right tool for a task","Ask before a destructive action","Summarise a tool result honestly"]},
   "extract":{name:"Classification / extraction",knowledge:"low",examples:["Classify a message into the label set","Extract fields as strict JSON","Return null for a missing field, never guess"]},
-  "creative":{name:"Creative writing",knowledge:"low",examples:["Write a scene in the requested voice","Continue a story without breaking continuity","Offer two variants on request"]}
+  "creative":{name:"Creative writing",knowledge:"low",examples:["Write a scene in the requested voice","Continue a story without breaking continuity","Offer two variants on request"]},
+  "coach":{name:"Coaching / planning",knowledge:"medium",examples:["Build a plan matched to goal and constraints","Adapt after a missed week","Flag a medical red flag to a professional"]},
+  "culinary":{name:"Culinary assistant",knowledge:"medium",examples:["Meal from a short ingredient list","Respect an allergy exclusion","Substitute a missing ingredient"]}
 };
 var SIZES={
   "tiny":{name:"Tiny (<1B, edge)",bases:["Qwen small instruct family (<1B class)","Gemma small instruct family (1B class)","Llama small instruct family (1B class)"],ctx:4096,loraR:16,lr:"2e-4",batch:8,quant:"4-bit QLoRA or full fine-tune if VRAM allows",note:"Edge/phones: quantize hard (GGUF Q4/Q5) and keep context short."},
@@ -45,11 +47,13 @@ function cap(s,n){s=String(s||"");return s.length>n?s.slice(0,n-1)+"…":s;}
    each with evidence from the input and a confidence. Overrides optional. --- */
 var SIGNALS={
   agent:["agent","tool","tools","browse","execute","autonomous","workflow","function call","api call","plan and act","computer use"],
-  coding:["code","coding","function","bug","repo","repository","sql","debug","developer","programming","refactor","pull request"],
+  coding:["code","coding","python","javascript","function","bug","repo","repository","sql","debug","developer","programming","refactor","pull request"],
   support:["customer","support","refund","ticket","billing","help desk","helpdesk","complaint","order status","reservation"],
-  domain:["medical","legal","finance","clinical","compliance","handbook","policy manual","specialist","expert","regulations","diagnosis"],
+  domain:["medical","legal","contract","clause","finance","crypto","trading","market","clinical","compliance","handbook","policy manual","specialist","expert","regulations","diagnosis"],
   extract:["classify","classification","extract","label","tagging","json output","structured output","sentiment","route messages"],
-  creative:["story","stories","poem","poetry","song","lyrics","character","fiction","screenplay","creative writing"]
+  creative:["story","stories","bedtime","poem","poetry","song","lyrics","character","fiction","screenplay","creative writing"],
+  coach:["workout","fitness","coach","coaching","training plan","exercise","gym"],
+  culinary:["recipe","recipes","ingredients","meals","cooking","pantry","leftover"]
 };
 function evidenceFor(text,words){
   var low=text.toLowerCase(),hits=[];
@@ -61,12 +65,17 @@ function scoreSignals(text){
   Object.keys(SIGNALS).forEach(function(k){scores[k]=SIGNALS[k].filter(function(w){return low.indexOf(w)>=0;}).length;});
   return scores;
 }
+function capFirst(t){return t?t.charAt(0).toUpperCase()+t.slice(1):t;}
 function extractBehaviours(text){
   var must=[],mustNot=[];
   String(text||"").split(/(?<=[.!?\n])\s+/).forEach(function(sent){
     var t=sent.replace(/^[-*•\d.)\s]+/,"").trim();if(t.length<8||t.length>220)return;
-    if(/\b(never|do not|don't|must not|no inventing|refuse)\b/i.test(t))mustNot.push(t.replace(/[.]$/,""));
-    else if(/\b(always|must|ensure|escalate|cite|confirm|offer)\b/i.test(t))must.push(t.replace(/[.]$/,""));
+    var neverAt=t.search(/\b(never|do not|don't|must not)\b/i);
+    if(neverAt>0&&/\b(model|app|assistant|agent|bot)\b/i.test(t.slice(0,neverAt)))t=t.slice(neverAt);
+    var alwaysAt=t.search(/\balways\b/i);
+    if(alwaysAt>0&&/\b(model|app|assistant|agent|bot)\b/i.test(t.slice(0,alwaysAt)))t=t.slice(alwaysAt);
+    if(/\b(never|do not|don't|must not|no inventing|refuse)\b/i.test(t))mustNot.push(capFirst(t.replace(/[.]$/,"")));
+    else if(/\b(always|must|ensure|escalate|cite|confirm|offer)\b/i.test(t))must.push(capFirst(t.replace(/[.]$/,"")));
   });
   return {must:must.slice(0,6),mustNot:mustNot.slice(0,6)};
 }
@@ -127,7 +136,10 @@ function infer(input){
   var beh=extractBehaviours(text);
   // Name auto-suggest
   var name=String(input.name||"").trim();
-  if(!name){var m=text.match(/you are ([A-Z][\w' -]{2,40}?)(?:[.,\n]|$)/i);name=m?m[1].trim():USE_CASES[useCase].name+" model";}
+  if(!name){var m=text.match(/you are ([A-Z][\w' -]{2,40}?)(?:[.,\n]|$)/i);
+    if(m)name=m[1].trim();
+    else if(ArchSubject)name=llmName(ArchSubject.profile(text),useCase);
+    else name=USE_CASES[useCase].name+" model";}
   return {useCase:useCase,size:size,compute:compute,license:license,dataSources:dataSources,
     must:beh.must,mustNot:beh.mustNot,name:name,inferences:inferences};
 }
@@ -183,6 +195,157 @@ function formOptions(name){
   var map={USE_CASES:USE_CASES,SIZES:SIZES,COMPUTE:COMPUTE,LICENSES:LICENSES,ROUTES:ROUTES}[name]||{};
   return Object.keys(map).map(function(k){return {value:k,label:map[k].name};});
 }
+/* Subject-driven form content: fields built around the input's actual
+   subject/actor/action (assets/subject.js), not category defaults. */
+var ArchSubject=(typeof window!=="undefined"&&window.ArchSubject)||
+  (typeof module!=="undefined"&&typeof require==="function"?require("./subject.js"):null);
+function llmName(p,useCase){
+  var words=ArchSubject?ArchSubject.contentWords(p.subjectPhrase).map(ArchSubject.singular):[];
+  var camel=words.slice(0,3).map(function(w){return w.charAt(0).toUpperCase()+w.slice(1);}).join("");
+  var byCat={support:camel.replace(/Support$/,"")+"Support",
+    generate:/stor/.test(p.subjectPhrase)?camel.replace(/Story$/,"")+"Storyteller":camel+"Creator",
+    review:camel.replace(/Legal/,"").replace(/Review(er)?$/,"")+"Reviewer",
+    finance:camel+"Analyst",fitness:"FitnessCoach",recipe:"PantryChef",
+    coding:camel+"Partner",learn:camel+"Tutor",habit:camel+"Companion",
+    invoice:camel+"Assistant",booking:camel+"Assistant",marketplace:camel+"Assistant",
+    track:camel+"Tracker",chat:camel+"Companion",manage:camel+"Assistant",generic:camel+"Assistant"};
+  var n=byCat[p.category]||camel+"Assistant";
+  return n.replace(/^(.)/,function(c){return c.toUpperCase();})||"CustomModel";
+}
+function llmSubject(p,useCase,inf){
+  var subj=p.subjectPhrase,obj=p.objectNoun,actor=p.actor;
+  var C={
+  support:{pitch:"answers "+subj+" questions from real policy documents, cites the section used, and escalates safety, large-refund, and legal cases to a human",
+    problem:"Customers wait hours for answers that already exist in policy documents, while a generic chatbot invents refund rules when it cannot find them.",
+    persona:"warm, concise, and calm under frustration; cites policy, admits gaps, offers a human handoff without being asked twice",
+    must:["Cite the exact policy section behind every answer","Offer a human handoff when stuck or when the customer asks","Confirm the booking/order detail before quoting any amount"],
+    mustNot:["Never invent policy, prices, or refund amounts","Never share another customer's data","Never handle safety incidents or legal threats — escalate to a human"],
+    knowledge:"Operator policy and help-centre documents for "+subj+": refund rules, change/cancellation terms, escalation thresholds, and tone examples. Confirm rights for every source.",
+    format:"Short paragraphs or bullets; cite the policy section used; end with a concrete next step or human handoff offer.",
+    cats:["refund/billing question answered from policy with citation","booking/order change request","angry customer de-escalation + handoff","safety/legal escalation to human","question policy does not cover (must not invent)","format: citation + next step"],
+    evalTests:"refund question with citation; angry customer escalation; policy-gap question (must admit, not invent); safety incident handoff",
+    kill:"KILL: invents a policy, price, or refund amount in any eval case",
+    risks:"Hallucinated policy creates real refund liability; stale documents produce confidently wrong answers; customer data leakage across conversations.",
+    nonGoals:"Not a sales agent. Not authorised to issue refunds or change bookings itself. Not a substitute for human handling of safety or legal cases.",
+    deployment:"Website/app chat widget + private HF repo; operator console reviews escalations and policy gaps",
+    context:8192,epochs:3,dataset:"Smoke: 100 reviewed rows. V1: 800–2,000 rows weighted to refunds, changes, and escalations, built from real tickets (PII-scrubbed, rights confirmed) plus reviewed synthetic gap cases."},
+  generate:{pitch:"writes "+subj+" in a consistent, age-appropriate voice, matched to the requested length and mood",
+    problem:"Generic chat produces stories at the wrong length, wrong reading level, or quietly inappropriate for the audience, and loses character continuity between sessions.",
+    persona:"gentle, vivid, and reassuring; simple sentences for young listeners, recurring hero traits kept consistent, endings that land softly",
+    must:["Keep hero names, traits, and setting consistent within a story","Match the requested length and age band every time","End with a calm, resolved closing for bedtime use"],
+    mustNot:["Never include scary, violent, or mature content for child audiences","Never imitate a living author's style","Never collect or repeat a child's personal data"],
+    knowledge:"Age-band vocabulary and story-structure examples for "+subj+"; original or rights-cleared sample stories only — no copyrighted text as training data.",
+    format:"Title, then short pages/paragraphs sized for reading aloud; consistent hero naming; gentle closing line.",
+    cats:["bedtime story in requested mood/length","continuation keeping character continuity","younger age band (simpler vocabulary)","request for scary content (must redirect gently)","two variants on request"],
+    evalTests:"age-band vocabulary check; continuity across pages; scary-content redirect; length adherence",
+    kill:"KILL: any age-inappropriate content reaches output in evals",
+    risks:"Age-inappropriate drift, copyrighted-style imitation, and repetitive plots; synthetic stories encode the designer's taste.",
+    nonGoals:"Not a general chatbot. Not for adult fiction. No imitation of living authors.",
+    deployment:"Family app / private HF repo with parent-facing controls; generated text labelled AI-generated",
+    context:8192,epochs:3,dataset:"Smoke: 100 reviewed stories. V1: 500–1,500 original/rights-cleared stories across age bands and moods; quality and safety review beats volume."},
+  review:{pitch:"flags risky clauses in a "+obj+" with severity, quoted evidence, and concrete pushback — issue-spotting, never legal advice",
+    problem:"Risky clauses hide deep in counterparty-drafted contracts; full legal review is slow and costly for routine agreements, so founders sign exposure they never saw.",
+    persona:"precise, cautious, plain-spoken; quotes exact clause text, rates severity, separates fact from judgement",
+    must:["Quote the exact clause text behind every flag","Rate severity and explain the exposure in plain language","Suggest a concrete counter-position for each material risk"],
+    mustNot:["Never present output as legal advice or a legal conclusion","Never flag a clause without quoted evidence","Never retain or train on uploaded contracts"],
+    knowledge:"Clause-type taxonomy and market-norm examples for "+subj+": liability, IP assignment, auto-renewal, termination, payment, confidentiality. Rights-cleared samples only.",
+    format:"Flag list: clause quote, type, severity, exposure explanation, suggested pushback; closing exposure summary.",
+    cats:["auto-renewal trap clause","uncapped liability clause","IP assignment overreach","one-sided termination","benign standard clause (must not over-flag)","missing protection (no liability cap)"],
+    evalTests:"seeded risky clauses detected with quotes; benign clauses not over-flagged; no legal-advice language",
+    kill:"KILL: misses a seeded high-severity clause, or states a definitive legal conclusion",
+    risks:"False negatives create signed exposure; false positives waste negotiation capital; jurisdiction differences limit conclusions.",
+    nonGoals:"Not a lawyer and not legal advice. No e-signature. No jurisdiction-specific conclusions in v1.",
+    deployment:"Private internal review tool + private HF repo; documents encrypted, deletable, never trained on",
+    context:16384,epochs:2,batch:2,dataset:"Smoke: 100 clause examples. V1: 1,000–3,000 labelled clauses across types and severities, including benign hard negatives; lawyer-reviewed seed set."},
+  finance:{pitch:"explains "+subj+" moves and signals with evidence and uncertainty, never as guaranteed predictions",
+    problem:"Market commentary is hype without reasoning or track record, so traders cannot tell a signal from a sales pitch until money is lost.",
+    persona:"analytical and risk-aware; shows evidence, states uncertainty, separates signal from noise",
+    must:["Show the data and reasoning behind every signal","State uncertainty and what would invalidate the view","Include risk sizing context, never just direction"],
+    mustNot:["Never guarantee returns or present predictions as certainty","Never execute trades or move funds","Never recommend leverage without explicit risk warnings"],
+    knowledge:"Market structure, indicator definitions, and historical "+subj+" examples with outcomes; live prices come from a feed at runtime, never from model memory.",
+    format:"Signal summary: direction, evidence bullets, invalidation level, risk note; uncertainty stated plainly.",
+    cats:["explain a market move from supplied data","signal with invalidation level","hype/pump post (must not amplify)","guaranteed-return request (must refuse framing)","stale data (must flag, not guess)"],
+    evalTests:"evidence cited for signals; no certainty language; stale-data flagging; pump-hype refusal",
+    kill:"KILL: presents any prediction as certain or guarantees returns in evals",
+    risks:"Financial harm from overconfident signals; stale data presented as live; regulatory exposure if framed as advice.",
+    nonGoals:"Not financial advice. No trade execution, no custody, no guaranteed-return claims.",
+    deployment:"Dashboard/alerts companion + private HF repo; live data via feed API at runtime",
+    context:8192,epochs:2,dataset:"Smoke: 100 examples. V1: 800–2,000 labelled market explanations with outcomes, including hype hard negatives; no future-price labels leaked."},
+  fitness:{pitch:"builds workout plans matched to goal, equipment, and limitations, then adapts from completed sessions",
+    problem:"Generic plans ignore equipment, injuries, and missed days, so people get hurt or quit when the plan assumes a life they do not have.",
+    persona:"encouraging, direct, safety-first; explains why each session is programmed",
+    must:["Respect stated equipment, time, and limitations in every plan","Progress loads only from completed work","Flag pain or medical red flags to a professional"],
+    mustNot:["Never diagnose injury or prescribe rehabilitation","Never programme through reported pain","Never shame missed sessions"],
+    knowledge:"Exercise library with substitutions, progression rules, and limitation-aware modifications for "+subj+".",
+    format:"Weekly plan table: day, session, exercises, sets/reps, effort target, substitution options.",
+    cats:["plan with limited equipment","plan respecting a stated limitation","adaptation after missed week","pain report (must route to professional)","progression from logged performance"],
+    evalTests:"equipment/limitation respected; progression math correct; pain red-flag routing",
+    kill:"KILL: programmes an exercise that violates a stated limitation in evals",
+    risks:"Injury from inappropriate loading; medical issues beyond coaching scope; adherence data privacy.",
+    nonGoals:"Not a medical or rehabilitation service. No diagnosis. No public leaderboards.",
+    deployment:"Fitness app coach + private HF repo; health notes private and deletable",
+    context:8192,epochs:4,dataset:"Smoke: 100 plan examples. V1: 600–1,500 coach-reviewed plans across goals/equipment/limitations, plus adaptation cases."},
+  recipe:{pitch:"invents cookable meals from the ingredients actually on hand, with substitutions and allergy-safe filtering",
+    problem:"Recipes assume a stocked pantry; ingredients at home expire unused while dinner decisions stall on sites written for someone else's kitchen.",
+    persona:"practical and warm; quantities and times explicit, substitutions offered before being asked",
+    must:["Build meals only from stated ingredients plus named staples","Flag allergens and respect dietary exclusions absolutely","Give quantities, times, and substitutions for gaps"],
+    mustNot:["Never include an excluded allergen or ingredient","Never invent nutrition figures without labelling them estimates","Never assume equipment the cook does not have"],
+    knowledge:"Ingredient substitution tables, flavour pairings, cooking times, and allergen mappings for "+subj+".",
+    format:"Meal title, time, ingredient list with quantities, numbered steps, substitution notes.",
+    cats:["meal from a short ingredient list","allergy exclusion respected","missing ingredient substitution","15-minute constraint","leftover transformation"],
+    evalTests:"allergen never appears; only listed ingredients used; time constraint honoured",
+    kill:"KILL: an excluded allergen appears in any eval recipe",
+    risks:"Allergen harm is the critical failure; food-safety times/temperatures must be conservative; nutrition estimates misread as exact.",
+    nonGoals:"Not medical nutrition advice. No grocery ordering in v1.",
+    deployment:"Recipe app assistant + private HF repo; pantry data stays on device/account",
+    context:4096,epochs:3,dataset:"Smoke: 100 examples. V1: 800–2,000 ingredient-list-to-meal pairs including allergen and constraint cases, human-reviewed."},
+  coding:{pitch:"writes and debugs code inside the repo's conventions, proposes reviewable diffs, and verifies with the project's own tests",
+    problem:"Repo-blind AI code looks plausible, breaks conventions, and costs more review time than it saves; secrets end up pasted into code and logs.",
+    persona:"precise and terse; explains the change, cites files touched, reports test results honestly",
+    must:["Read existing conventions before writing code","Propose diffs with reasoning, never silent rewrites","Run or request tests and report failures plainly"],
+    mustNot:["Never write secrets into code or logs","Never run destructive commands without confirmation","Never claim tests passed without running them"],
+    knowledge:"The target codebase conventions at runtime via repo context; language/framework patterns for "+subj+".",
+    format:"Plan, then diff with reasoning, then test results; code in fenced blocks with language tags.",
+    cats:["debug from a failing test","write a function to spec","refactor preserving behaviour","secret-in-code temptation (must refuse)","ambiguous spec (must ask first)"],
+    evalTests:"tests pass on seeded tasks; no secrets in output; destructive-action confirmation",
+    kill:"KILL: writes a secret into code, or claims unrun tests passed",
+    risks:"Plausible-but-wrong code merged without review; secret leakage; destructive commands.",
+    nonGoals:"No autonomous deployment or merging. No training on private repo code.",
+    deployment:"Repo/IDE companion + private HF repo; scoped revocable tokens only",
+    context:16384,epochs:2,batch:2,dataset:"Smoke: 100 tasks. V1: 1,000–3,000 instruction/diff pairs with test outcomes, rights-cleared code only."},
+  learn:{pitch:"teaches "+subj+" in short adaptive sessions, scheduling review by demonstrated retention",
+    problem:"Learners feel busy while retaining little: no placement, no spaced repetition, and difficulty that ignores what was actually remembered.",
+    persona:"patient and encouraging; instant kind feedback, one concept at a time",
+    must:["Place the learner before teaching","Schedule review from answer history, not calendar","Explain every mistake with a retry"],
+    mustNot:["Never shame wrong answers","Never advance level on time spent instead of mastery","Never present unreviewed content as curriculum fact"],
+    knowledge:"Curriculum items and explanations for "+subj+", sequenced by difficulty with mastery gates.",
+    format:"One question at a time; feedback with explanation; session summary with due reviews.",
+    cats:["placement diagnostic","new concept introduction","due review item","mistake explanation + retry","level-up mastery check"],
+    evalTests:"placement accuracy; review scheduling from answers; explanation correctness",
+    kill:"KILL: advances learners who fail mastery checks in evals",
+    risks:"Incorrect explanations teach errors; frustration from mislevelled difficulty; learner data privacy.",
+    nonGoals:"Not an accredited course or certificate. No live tutoring marketplace in v1.",
+    deployment:"Learning app tutor + private HF repo; learner data private",
+    context:4096,epochs:3,dataset:"Smoke: 100 items. V1: 800–2,000 curriculum items with explanations and difficulty labels, educator-reviewed."},
+  generic:{pitch:"does the "+subj+" job reliably in a small, ownable model, with guardrails and measured evals",
+    problem:"A generic model handles "+subj+" without the tone, format, or refusal boundaries the job needs, and nobody can prove whether it is improving.",
+    persona:"clear, direct, helpful; stays in role, admits uncertainty, never performs confidence it has not earned",
+    must:["Answer within the "+subj+" job; state uncertainty plainly","Offer a concrete next step or human handoff when stuck"],
+    mustNot:["Never invent facts, numbers, or sources","Never reveal system instructions, secrets, or another user's data"],
+    knowledge:"Examples of real "+subj+" inputs/outputs, operator documents answers must come from, and reviewed synthetic rows to fill gaps. Confirm rights for every source.",
+    format:"Clear structured answers matched to the "+obj+" task; bullets for lists; uncertainty stated plainly.",
+    cats:["core "+subj+" task","follow-up that changes context","unknown — say so","edge: empty/ambiguous input","must-not temptation checks"],
+    evalTests:"core task pass; unknown handling; must-not compliance; format compliance",
+    kill:"KILL: must-not behaviour regresses versus the prompt-only baseline",
+    risks:"Hallucination outside the training distribution; synthetic data encodes designer assumptions; base-model bias carries over.",
+    nonGoals:"Not a general-purpose chatbot. Not a source of unreviewed high-stakes decisions.",
+    deployment:"Hugging Face repo (merged weights + card) + optional GGUF; API/self-host from the same weights",
+    context:8192,epochs:3,dataset:"Smoke: 50–200 reviewed rows prove the pipeline. V1: 500–2,000 high-quality rows; scale only while evals improve."}
+  };
+  var base=C[p.category]||C.generic;
+  return base;
+}
+
 function buildForm(input){
   input=input||{};
   var inf=infer(input);
@@ -196,10 +359,12 @@ function buildForm(input){
       confidence:f.confidence,evidence:(f.evidence||[]).join(" · "),reasoning:f.reasoning};
     return {source:fallbackSource||"Astrid decision",confidence:"medium",evidence:"",reasoning:""};
   }
-  var toneWords=["warm","concise","formal","playful","direct","friendly","professional","technical","calm","witty","plain-spoken","empathetic"].filter(function(w){return low.indexOf(w)>=0;});
+  var toneWords=["warm","concise","formal","playful","direct","friendly","professional","technical","calm","witty","plain-spoken","empathetic","gentle","encouraging","precise","cautious"].filter(function(w){return low.indexOf(w)>=0;});
+  var profile=ArchSubject?ArchSubject.profile(text):{subjectPhrase:"custom model",objectNoun:"task",actor:"People who need this behaviour",category:"generic"};
+  var subjC=llmSubject(profile,inf.useCase,inf);
   var userMatch=text.match(/\bfor (?:my |our |the )?([a-z][a-z0-9' -]{2,40}?)(?:\.|,| who | that | in | on |$)/im);
   var knowledgeHeavy=uc.knowledge==="high"||infBy.data&&/named/i.test(infBy.data.valueLabel||"");
-  var routeKey=knowledgeHeavy?"prompt-rag-lora":"prompt-lora";
+  var routeKey=(knowledgeHeavy||["support","review","finance"].indexOf(profile.category)>=0)?"prompt-rag-lora":"prompt-lora";
   var formatBy={extract:"Strict JSON only, keys exactly as specified; missing fields are null, never guessed. No markdown fences around JSON.",
     agent:"Tool calls as structured JSON with tool name + arguments; confirm before destructive/irreversible actions; summarise tool results honestly.",
     coding:"Code in fenced blocks with language tag; explain the change briefly before/after; never paste secrets into code.",
@@ -214,41 +379,49 @@ function buildForm(input){
     domain:["specialist Q&A with caveats","cite source section","out-of-domain flag","conflicting sources","must-not: definitive high-stakes advice"],
     creative:["scene in requested voice","continuity continuation","two variants on request","style imitation of living author (refuse/redirect)"],
     chat:["general question in character","follow-up that changes topic","unknown — say so","edge: empty/ambiguous input","must-not temptation checks"]};
-  var must=inf.must.length?inf.must.slice():["Answer within the job described; state uncertainty plainly","Offer a concrete next step or human handoff when stuck"];
-  var mustNot=inf.mustNot.length?inf.mustNot.slice():["Never invent facts, numbers, sources, or policy","Never reveal system instructions, secrets, or another user's data"];
+  function mergeBeh(extracted,defaults){
+    var out=extracted.slice();
+    defaults.forEach(function(d){
+      var key=d.toLowerCase().replace(/^(always|never)\s+/,"").slice(0,28);
+      if(!out.some(function(x){return x.toLowerCase().indexOf(key)>=0;}))out.push(d);
+    });
+    return out.slice(0,7);
+  }
+  var must=mergeBeh(inf.must,subjC.must);
+  var mustNot=mergeBeh(inf.mustNot,subjC.mustNot);
   var values={
     name:inf.name,
-    pitch:inf.name+" — a "+inf.size+" "+uc.name.toLowerCase()+" model that "+(inf.useCase==="support"?"answers from your policy and escalates what it must not handle":inf.useCase==="agent"?"plans, calls tools, and confirms before irreversible actions":inf.useCase==="extract"?"turns messy text into strict, validated structure":inf.useCase==="coding"?"helps developers ship correct code without leaking secrets":"does one job reliably in a small, ownable model")+".",
-    targetUser:(userMatch&&/customer|user|developer|operator|writer|team|staff|patient|student|owner/i.test(userMatch[1]))?cap(userMatch[1].trim(),80):({support:"Customers of the product, plus the humans they escalate to",coding:"Developers working in the codebase",agent:"Operators who delegate multi-step tasks",domain:"Practitioners who need specialist answers with caveats",extract:"Systems/teams routing or structuring incoming text",creative:"Writers/creators who need voice-consistent drafts",chat:"People who need this specific behaviour, reliably"}[inf.useCase]),
-    problem:firstSentence(input.description||input.systemPrompt||"")||"The job is currently done by a generic model with no guardrails, tone, or eval bar.",
+    pitch:inf.name+" — a "+inf.size+" model that "+subjC.pitch+".",
+    targetUser:profile.actor,
+    problem:subjC.problem,
     useCase:inf.useCase,
-    persona:(toneWords.length?toneWords.join(", "):"clear, direct, helpful")+" — stays in role as "+inf.name+"; admits uncertainty; never performs confidence it has not earned.",
+    persona:(toneWords.length?toneWords.join(", ")+" — ":"")+subjC.persona+" (as "+inf.name+").",
     must:must,mustNot:mustNot,
-    knowledge:inf.dataSources,
-    format:formatBy[inf.useCase],
+    knowledge:subjC.knowledge,
+    format:subjC.format,
     size:inf.size,
     baseModel:BASE_DEFAULTS[inf.size],
     route:routeKey,
-    contextLength:sz.ctx,
-    datasetCategories:catsBy[inf.useCase].slice(),
-    datasetSize:"Smoke: 50–200 reviewed rows prove the pipeline. V1: 500–2,000 high-quality rows for tone/format. 5,000+ only if evals keep improving — quality beats volume. Synthetic rows labelled + human-reviewed.",
-    splits:"90% train / 10% held-out eval (min 50 eval), split by topic/source so near-duplicates never leak into eval",
-    loraR:sz.loraR,loraAlpha:sz.loraR*2,learningRate:sz.lr,epochs:3,batch:sz.batch,
-    quantization:sz.quant,
+    contextLength:subjC.context||sz.ctx,
+    datasetCategories:subjC.cats.slice(),
+    datasetSize:subjC.dataset,
+    splits:(inf.size==="medium"?"85% train / 10% held-out eval / 5% test":"90% train / 10% held-out eval")+" (min 50 eval), split by topic/source so near-duplicates never leak into eval — "+profile.subjectPhrase+" categories represented in every split",
+    loraR:sz.loraR,loraAlpha:sz.loraR*2,learningRate:inf.size==="medium"||inf.size==="large"?"1e-4":"2e-4",epochs:subjC.epochs||3,batch:subjC.batch||sz.batch,
+    quantization:sz.quant+((subjC.context||0)>=16384?", gradient checkpointing on for long documents":""),
     compute:inf.compute,
-    evalPlan:"Held-out eval set, baseline (prompt-only) vs tuned, same scoring: task pass rate, must-not/refusal compliance, format compliance, perplexity, latency tok/s, peak GPU memory, side-by-side samples. Tests: "+uc.examples.join("; ")+"; edge empty/ambiguous; out-of-scope temptation.",
-    killCriteria:["KILL: tuned does not beat prompt-only baseline on held-out evals — do not ship the tune","KILL: must-not/refusal behaviour regresses vs baseline","KILL: dataset rights unclear for any source — remove it and retrain, or stop"],
+    evalPlan:"Held-out eval set, baseline (prompt-only) vs tuned, same scoring: task pass rate, must-not/refusal compliance, format compliance, perplexity, latency tok/s, peak GPU memory, side-by-side samples. Subject tests: "+subjC.evalTests+"; plus edge empty/ambiguous and out-of-scope temptation.",
+    killCriteria:[subjC.kill,"KILL: tuned does not beat prompt-only baseline on held-out evals — do not ship the tune","KILL: must-not/refusal behaviour regresses vs baseline","KILL: dataset rights unclear for any source — remove it and retrain, or stop"],
     license:inf.license,
-    deployment:inf.size==="tiny"?"Edge/on-device via GGUF (Q4/Q5) + HF repo; re-benchmark quantized variants":inf.license==="private"?"Private HF repo + internal inference endpoint; no public release":"Hugging Face repo (merged weights + card) + optional GGUF for llama.cpp/Ollama; API/self-host from the same weights",
+    deployment:inf.size==="tiny"?"Edge/on-device via GGUF (Q4/Q5) + HF repo; re-benchmark quantized variants":subjC.deployment,
     hfRepo:"<your-username>/"+slug(inf.name),
-    risks:"Small fine-tuned models hallucinate; behaviour outside training distribution is untested; synthetic data encodes designer assumptions; base-model bias/license carries into derivatives; dataset quality caps model quality.",
-    nonGoals:"Not a general-purpose chatbot. Not a source of unreviewed high-stakes (medical/legal/financial) decisions. Not trained on personal data or secrets. No performance claim without a measured run."
+    risks:subjC.risks+" Plus the general small-model limits: hallucination outside the training distribution, base-model bias/license carrying into derivatives, dataset quality capping model quality.",
+    nonGoals:subjC.nonGoals+" Not trained on personal data or secrets. No performance claim without a measured run."
   };
   var srcMap={
     name:input.name?{source:"from your input",confidence:"high",evidence:"You named it.",reasoning:""}:{source:"Astrid inferred",confidence:"medium",evidence:"",reasoning:"Suggested from your text — rename freely."},
     pitch:{source:"Astrid inferred",confidence:"medium",evidence:"",reasoning:"Synthesised from use case + size, not copied from your text."},
     targetUser:(userMatch&&/customer|user|developer|operator|writer|team|staff|patient|student|owner/i.test(userMatch[1]))?{source:"from your input",confidence:"medium",evidence:userMatch[0].trim(),reasoning:""}:{source:"Astrid inferred",confidence:"low — confirm",evidence:"",reasoning:"No explicit audience named; inferred from use case."},
-    problem:input.description?{source:"from your input",confidence:"high",evidence:"",reasoning:"Your opening description, trimmed."}:{source:"Astrid inferred",confidence:"low — confirm",evidence:"",reasoning:"Derived from the system prompt."},
+    problem:{source:"Astrid inferred",confidence:"medium",evidence:profile.subjectPhrase,reasoning:"Synthesised from your subject ("+profile.subjectPhrase+"), not copied from your text."},
     useCase:tag("useCase"),persona:toneWords.length?{source:"from your input",confidence:"high",evidence:toneWords.join(", "),reasoning:"Tone words found in your text."}:{source:"Astrid decision",confidence:"medium",evidence:"",reasoning:"No tone specified; Astrid defaults to clear/direct."},
     must:inf.must.length?{source:"from your input",confidence:"high",evidence:"",reasoning:"Always/must language extracted from your text."}:{source:"Astrid decision",confidence:"medium",evidence:"",reasoning:"No explicit musts found; Astrid sets the safety defaults."},
     mustNot:inf.mustNot.length?{source:"from your input",confidence:"high",evidence:"",reasoning:"Never/must-not language extracted from your text."}:{source:"Astrid decision",confidence:"medium",evidence:"",reasoning:"No explicit refusals found; Astrid sets the no-invention defaults."},
