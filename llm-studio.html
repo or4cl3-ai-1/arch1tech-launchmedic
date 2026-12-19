@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Custom LLM Studio — Astrid designs your model · Arch1tech 2.0</title><meta name="description" content="Describe the model you want, or paste a system prompt. Astrid designs a custom LLM: honest route ladder, Unsloth fine-tune recipe, dataset plan, eval kill criteria, Hugging Face model card and Colab/Kaggle notebook export. No API key required."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Custom LLM Studio — The prompt is the product"><meta property="og:description" content="Description or system prompt in, Astrid-designed custom LLM blueprint out. Unsloth, Hugging Face, E2B, Colab, Kaggle."><meta property="og:image" content="assets/arch1tech-logo.jpg">
+<title>Custom LLM Studio — Astrid designs your model · Arch1tech 2.0</title><meta name="description" content="Describe the model you want, or paste a system prompt. Astrid designs a custom LLM — or finishes your unfinished Hugging Face model: honest route ladder, Unsloth fine-tune recipe, dataset plan, eval kill criteria, Hugging Face model card and Colab/Kaggle notebook export. No API key required."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Custom LLM Studio — The prompt is the product"><meta property="og:description" content="Description or system prompt in, Astrid-designed custom LLM blueprint out. Unsloth, Hugging Face, E2B, Colab, Kaggle."><meta property="og:image" content="assets/arch1tech-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css">
 <style>.out{max-height:380px}.grid2 select{margin-bottom:4px}</style></head><body>
 <header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="llm-studio.html" aria-current="page">LLM Studio</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
@@ -60,6 +60,35 @@
 </div>
 </div>
 
+<div class="card" style="margin-top:16px" id="hf-finish">
+<h2>Finish a Hugging Face model</h2>
+<p class="muted">Already have an unfinished model on Hugging Face? Paste its link — Astrid imports it, audits what's missing (tokenizer, card, license, evals, generation config…), infers what it was supposed to be, and generates a finish package: a Run-All notebook that benchmarks <em>that</em> model as-is, optionally repair-trains it, writes the completed professional model card with measured results, and pushes the update to the same repo or a fork.</p>
+<label for="hf-id">Hugging Face model link or owner/model id</label>
+<input id="hf-id" type="text" placeholder="https://huggingface.co/your-name/your-model">
+<label for="hf-intent">What was it supposed to be? (optional description / system prompt of intent)</label>
+<textarea id="hf-intent" style="min-height:90px" placeholder="Optional — Astrid also infers intent from the card, config and name."></textarea>
+<label for="hf-token">HF token (only for private/gated models)</label>
+<input id="hf-token" type="password" autocomplete="off" placeholder="hf_… read access is enough to audit">
+<p class="small muted">Token warning: used only in requests from your browser to huggingface.co, never sent anywhere else, never stored unless you tick remember. Pushing the finished update needs a <strong>write</strong>-scoped token — that goes in Colab Secrets when you run the notebook, not here.</p>
+<label class="small"><input id="hf-remember" type="checkbox" style="width:auto"> Remember token on this device (localStorage)</label>
+<div class="cta-row">
+<button class="btn" id="hf-audit" type="button">Import &amp; audit with Astrid</button>
+<button class="btn secondary" id="hf-example" type="button">Example: Or4cl3-2/ArchitechLLM (real, unfinished)</button>
+<button class="btn light" id="hf-clear-token" type="button">Clear token</button>
+</div>
+<p class="small muted" id="hf-status" role="status"></p>
+<div id="hf-output" class="hidden">
+<div id="hf-summary"></div>
+<div class="cta-row">
+<button class="btn" id="hf-dl-zip" type="button">Download finish package (.zip)</button>
+<button class="btn secondary" id="hf-dl-notebook" type="button">Finish notebook only</button>
+<button class="btn light" id="hf-import-astrid" type="button">Import audit into Astrid</button>
+</div>
+<h4>Finish package manifest</h4><div id="hf-manifest"></div>
+<h4>FINISH_PLAN.md</h4><div class="out" id="hf-plan"></div>
+</div>
+</div>
+
 <div class="card" style="margin-top:16px">
 <h2>Where the integrations come in</h2>
 <p class="muted">Each integration has a job in this flow. Today they are <strong>BYO export</strong>: the Studio generates the artifacts, you run them with your own scoped tokens. One-click training/publishing is <strong>Coming</strong>, not live — we label it until it works.</p>
@@ -79,6 +108,7 @@
 <script src="assets/lab.js"></script>
 <script src="assets/llm-studio.js"></script>
 <script src="assets/llm-package.js"></script>
+<script src="assets/hf-import.js"></script>
 <script>
 var current=null,pkg=null;
 function val(id){return $(id).value;}
@@ -126,6 +156,44 @@ $("save-design").onclick=function(){if(!current)return;var plans=read("arch1tech
 $("import-astrid").onclick=function(){if(!current)return;var payload=LLMStudio.buildAstridImport(current);
   try{localStorage.setItem(LLMStudio.ASTRID_IMPORT_KEY,JSON.stringify(payload));}
   catch(e){payload.sourceDoc=payload.sourceDoc.slice(0,5000);payload.sourceDocTruncated=true;try{localStorage.setItem(LLMStudio.ASTRID_IMPORT_KEY,JSON.stringify(payload));}catch(e2){$("status").textContent="Import failed: browser storage full.";return;}}
+  location.href="astrid.html?import=llm-studio";};
+
+/* --- HF import-to-finish --- */
+var hfModel=null,hfAudit=null,hfPkg=null;
+try{var savedTok=localStorage.getItem("arch1tech_hf_token");if(savedTok){$("hf-token").value=savedTok;$("hf-remember").checked=true;}}catch(e){}
+$("hf-clear-token").onclick=function(){$("hf-token").value="";$("hf-remember").checked=false;try{localStorage.removeItem("arch1tech_hf_token");}catch(e){}$("hf-status").textContent="Token cleared from this device.";};
+function hfRun(){
+  var id=HFImport.parseModelId(val("hf-id"));
+  if(!id){$("hf-status").textContent="Paste a Hugging Face model link or owner/model id first.";return;}
+  var token=val("hf-token").trim();
+  try{if($("hf-remember").checked&&token)localStorage.setItem("arch1tech_hf_token",token);else localStorage.removeItem("arch1tech_hf_token");}catch(e){}
+  $("hf-status").textContent="Astrid is fetching "+id+" from Hugging Face…";
+  HFImport.fetchModel(id,token||null).then(function(m){
+    hfModel=m;hfAudit=HFImport.audit(m,val("hf-intent"));hfPkg=HFImport.buildFinishPackage(m,hfAudit);
+    var a=hfAudit;
+    $("hf-summary").innerHTML="<p><span class=\"pill\">"+esc(m.id)+"</span> <span class=\"pill gold\">Completeness "+a.score+"/100</span> <span class=\"pill grey\">"+esc(a.architecture||"unknown arch")+"</span></p>"+
+      (m.notes.length?"<p class=\"small muted\">"+esc(m.notes.join(" "))+"</p>":"")+
+      "<p class=\"muted small\">"+esc(a.intent.note)+" Inferred use case: <strong>"+esc(a.intent.inferredUseCase)+"</strong>.</p>"+
+      "<table style=\"width:100%;border-collapse:collapse\">"+a.checks.map(function(c){
+        return "<tr><td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a;white-space:nowrap\"><span class=\"pill "+(c.status==="pass"?"":c.status==="warn"?"gold":"grey")+"\">"+esc(c.status)+"</span></td>"+
+        "<td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a\"><strong>"+esc(c.label)+"</strong><br><span class=\"small muted\">"+esc(c.evidence)+(c.fix?"<br>Finish: "+esc(c.fix):"")+"</span></td></tr>";}).join("")+"</table>"+
+      "<h4>Finish plan</h4><ol>"+a.finishPlan.map(function(p){return "<li><strong>"+esc(p.item)+"</strong> — "+esc(p.action)+"</li>";}).join("")+"</ol>";
+    $("hf-manifest").innerHTML="<table style=\"width:100%;border-collapse:collapse\">"+hfPkg.files.map(function(f,i){
+      return "<tr><td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a\"><code>"+esc(f.name)+"</code><br><span class=\"small muted\">"+esc(f.description)+"</span></td>"+
+      "<td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a;white-space:nowrap\" class=\"small muted\">"+(f.size/1024).toFixed(1)+" KB</td>"+
+      "<td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a\"><button class=\"btn secondary\" type=\"button\" data-hfdl=\""+i+"\">Download</button></td></tr>";}).join("")+"</table>";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-hfdl]"),function(b){b.onclick=function(){var f=hfPkg.files[+b.getAttribute("data-hfdl")];dl(f.content,f.name);};});
+    $("hf-plan").textContent=HFImport.finishPlanMd(m,a);
+    $("hf-output").classList.remove("hidden");
+    $("hf-status").textContent="Audit complete: "+a.score+"/100. Download the finish package and Run All in Colab — Astrid finishes via that run, push needs your write token in Colab Secrets.";
+  }).catch(function(e){$("hf-status").textContent=e.message;});
+}
+$("hf-audit").onclick=hfRun;
+$("hf-example").onclick=function(){$("hf-id").value="https://huggingface.co/"+HFImport.EXAMPLE_ID;$("hf-intent").value="";hfRun();};
+$("hf-dl-zip").onclick=function(){if(!hfPkg)return;var b=new Blob([hfPkg.zip()],{type:"application/zip"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=hfPkg.zipName;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);};
+$("hf-dl-notebook").onclick=function(){if(hfPkg)dl(hfPkg.files[0].content,hfPkg.notebookName,"application/json");};
+$("hf-import-astrid").onclick=function(){if(!hfModel)return;var payload=HFImport.buildAstridImport(hfModel,hfAudit);
+  try{localStorage.setItem("arch1tech_astrid_import",JSON.stringify(payload));}catch(e){$("hf-status").textContent="Import failed: browser storage full.";return;}
   location.href="astrid.html?import=llm-studio";};
 </script>
 </body></html>
