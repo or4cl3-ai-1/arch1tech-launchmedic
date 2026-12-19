@@ -1,0 +1,120 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom LLM Studio — Astrid designs your model · Arch1tech 2.0</title><meta name="description" content="Describe the model you want, or paste a system prompt. Astrid designs a custom LLM: honest route ladder, Unsloth fine-tune recipe, dataset plan, eval kill criteria, Hugging Face model card and Colab/Kaggle notebook export. No API key required."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Custom LLM Studio — The prompt is the product"><meta property="og:description" content="Description or system prompt in, Astrid-designed custom LLM blueprint out. Unsloth, Hugging Face, E2B, Colab, Kaggle."><meta property="og:image" content="assets/arch1tech-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css">
+<style>.out{max-height:380px}.grid2 select{margin-bottom:4px}</style></head><body>
+<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="llm-studio.html" aria-current="page">LLM Studio</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
+<main>
+<div class="hero"><div class="wrap"><p class="eyebrow">Custom LLM Studio · Astrid designs it · No API key required</p>
+<h1>Describe the model.<br><em>Astrid designs the LLM.</em></h1>
+<p class="muted" style="font-size:1.1rem;max-width:820px">Give a text description, a system prompt, or both. Astrid turns it into a custom LLM blueprint: the honest route ladder (prompt-only first, RAG, then Unsloth fine-tune), config draft, dataset plan, eval plan with kill criteria, a Hugging Face model card, and a Colab/Kaggle training notebook you run with your own tokens.</p>
+<p><span class="pill">Runs 100% in your browser</span> <span class="pill grey">Local design generator beta</span> <span class="pill gold">Exports BYO today — no one-click training claim</span></p></div></div>
+
+<section><div class="wrap">
+<div class="card">
+<h2>1 · Describe your model</h2>
+<label for="m-name">Model name</label>
+<input id="m-name" type="text" placeholder="e.g. TrailPad Support">
+<label for="m-desc">Description — what should this model do, for whom, in what tone?</label>
+<textarea id="m-desc" style="min-height:150px" placeholder="A support model for my booking app. Answers billing and refund questions from our policy, warm and concise, escalates safety issues to a human…"></textarea>
+<label for="m-sys">System prompt (optional — paste yours, or Astrid distils one from the description)</label>
+<textarea id="m-sys" style="min-height:120px" placeholder="You are… Always… Never…"></textarea>
+<div class="grid grid2">
+<div><label for="m-use">Use case</label><select id="m-use">
+<option value="chat">Chat assistant</option><option value="coding">Coding assistant</option><option value="support">Customer support</option><option value="domain">Domain expert</option><option value="agent">Agent / tool-use</option><option value="extract">Classification / extraction</option><option value="creative">Creative writing</option></select></div>
+<div><label for="m-size">Target size</label><select id="m-size">
+<option value="tiny">Tiny (&lt;1B, edge)</option><option value="small" selected>Small (1–3B)</option><option value="medium">Medium (7–8B)</option><option value="large">Large (14B+)</option></select></div>
+<div><label for="m-compute">Compute budget</label><select id="m-compute">
+<option value="free">Free Colab / Kaggle</option><option value="single">Single GPU (own/rented)</option><option value="cloud">Cloud GPU budget</option></select></div>
+<div><label for="m-license">License preference</label><select id="m-license">
+<option value="ooml">OOML (Or4cl3)</option><option value="open">Open (permissive)</option><option value="commercial">Commercial</option><option value="private">Private / internal</option></select></div>
+</div>
+<label for="m-data">Data sources (what would it train / retrieve from? Confirm you have rights.)</label>
+<textarea id="m-data" style="min-height:80px" placeholder="Help-centre articles, anonymised resolved tickets, product docs…"></textarea>
+<div class="grid grid2">
+<div><label for="m-must">Must behaviours (one per line)</label><textarea id="m-must" style="min-height:90px" placeholder="Cite the policy section&#10;Offer a human handoff when stuck"></textarea></div>
+<div><label for="m-mustnot">Must-not behaviours (one per line)</label><textarea id="m-mustnot" style="min-height:90px" placeholder="Invent prices or policy&#10;Share another customer's data"></textarea></div>
+</div>
+<p class="small muted">Your description never leaves this device. Design generation is local and honest about its limits: starting points to validate, not guarantees.</p>
+<div class="cta-row">
+<button class="btn" id="generate" type="button">Astrid, design my model</button>
+<button class="btn secondary" id="example" type="button">Load example (TrailPad Support)</button>
+<button class="btn light" id="import-astrid" type="button" disabled>Import into Astrid</button>
+</div>
+<p class="small muted" id="status" role="status"></p>
+</div>
+
+<div id="output" class="hidden">
+<div class="card" style="margin-top:16px">
+<h2>2 · Astrid's design</h2>
+<p class="muted small">Editable — change the inputs above and regenerate, or edit the pack after download. The route ladder is the honest order: prompt-only baseline first, and the tune only ships if it beats that baseline on held-out evals.</p>
+<div id="summary"></div>
+<h3 style="margin-top:18px">Full design pack (Markdown)</h3>
+<div class="out" id="pack"></div>
+<div class="cta-row">
+<button class="btn" id="dl-pack" type="button">Download design pack (.md)</button>
+<button class="btn secondary" id="copy-pack" type="button">Copy pack</button>
+<button class="btn secondary" id="dl-config" type="button">Config (.json)</button>
+<button class="btn secondary" id="dl-data" type="button">Dataset examples (.jsonl)</button>
+<button class="btn secondary" id="dl-notebook" type="button">Training notebook (.ipynb)</button>
+<button class="btn secondary" id="dl-card" type="button">HF model card (README.md)</button>
+<button class="btn light" id="save-design" type="button">Save to My Agents</button>
+</div>
+<p class="small muted">Dataset examples are synthetic and labelled — review and replace with real, rights-cleared examples before training. Notebook tokens go in Colab/Kaggle secrets, never hardcoded.</p>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h2>Where the integrations come in</h2>
+<p class="muted">Each integration has a job in this flow. Today they are <strong>BYO export</strong>: the Studio generates the artifacts, you run them with your own scoped tokens. One-click training/publishing is <strong>Coming</strong>, not live — we label it until it works.</p>
+<div class="grid grid3">
+<div class="card"><h3>Unsloth</h3><p class="muted small">Fine-tune recipe: QLoRA config, dataset format, training steps in the exported notebook.</p><p><span class="pill">Export today</span> <span class="pill grey">One-click Coming</span></p></div>
+<div class="card"><h3>Hugging Face</h3><p class="muted small">Publish weights + model card with measured evals only. Your scoped token, from notebook secrets.</p><p><span class="pill">Model card today</span> <span class="pill grey">Publish Coming</span></p></div>
+<div class="card"><h3>E2B</h3><p class="muted small">Isolated, time-boxed sandbox runs of the eval harness and tool-use code. No production credentials, ever.</p><p><span class="pill grey">Coming</span></p></div>
+<div class="card"><h3>Colab / Kaggle</h3><p class="muted small">Free-GPU training path: the exported .ipynb runs there today, checkpoints and all.</p><p><span class="pill">Notebook today</span></p></div>
+<div class="card"><h3>GitHub</h3><p class="muted small">Source of truth: config, dataset card, eval scripts, notebook, model card. Weights on HF, code on GitHub.</p><p><span class="pill">Repo structure today</span> <span class="pill grey">Export Coming</span></p></div>
+<div class="card"><h3>Token rules</h3><p class="muted small">User-supplied, scoped to the minimum, kept in your browser or secrets manager, never stored server-side, never in a repo.</p><p><span class="pill gold">Always</span></p></div>
+</div>
+<p class="small muted" style="margin-top:14px">Full sequence and tier mapping: <a href="roadmap.html">integrations roadmap</a>. Pricing: Free $0 forever · Starter $15/mo · Pro $30/mo · Founders Pass $250 limited to 25 — paid scope never includes a Coming item.</p>
+</div>
+</div></section>
+</main>
+<footer><div class="wrap footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><div><strong>Arch1tech 2.0</strong> by Or4cl3 AI Solutions<br><span class="small">The prompt is the product. · <a href="lab.html">Lab</a> · <a href="vibecodeai.html">VibeCodeAI</a> · <a href="astrid.html">Astrid</a> · <a href="ooml.html">OOML</a> · <a href="docs.html">Docs</a></span></div></div></footer>
+<script src="assets/lab.js"></script>
+<script src="assets/llm-studio.js"></script>
+<script>
+var current=null;
+function val(id){return $(id).value;}
+function gather(){return {name:val("m-name"),description:val("m-desc"),systemPrompt:val("m-sys"),useCase:val("m-use"),size:val("m-size"),compute:val("m-compute"),license:val("m-license"),dataSources:val("m-data"),must:val("m-must"),mustNot:val("m-mustnot")};}
+function dl(text,name,type){var b=new Blob([text],{type:type||"text/plain"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);}
+function generate(){
+  var input=gather();
+  if(!input.description.trim()&&!input.systemPrompt.trim()){$("status").textContent="Give Astrid a description or a system prompt first — either one works.";return;}
+  current=LLMStudio.design(input);
+  var d=current.input;
+  $("summary").innerHTML="<p><span class=\"pill\">"+esc(d.name)+"</span> <span class=\"pill grey\">"+esc(LLMStudio.USE_CASES[d.useCase].name)+"</span> <span class=\"pill grey\">"+esc(LLMStudio.SIZES[d.size].name)+"</span></p>"+
+    "<h3>Route ladder</h3><ol>"+current.routeLadder.map(function(r){return "<li><strong>"+esc(r.route)+"</strong> — "+esc(r.why)+"</li>";}).join("")+"</ol>"+
+    "<h3>Kill criteria</h3><ul>"+current.evalPlan.kill_criteria.map(function(k){return "<li>"+esc(k)+"</li>";}).join("")+"</ul>"+
+    "<h3>Distilled system prompt</h3><div class=\"out\">"+esc(current.distilledSystemPrompt)+"</div>";
+  $("pack").textContent=current.markdown;
+  $("output").classList.remove("hidden");
+  $("import-astrid").disabled=false;
+  $("status").textContent="Design ready. Download the pack, run the notebook BYO, or import into Astrid.";
+  $("output").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("generate").onclick=generate;
+$("example").onclick=function(){var e=LLMStudio.EXAMPLE;$("m-name").value=e.name;$("m-desc").value=e.description;$("m-sys").value=e.systemPrompt;$("m-use").value=e.useCase;$("m-size").value=e.size;$("m-compute").value=e.compute;$("m-license").value=e.license;$("m-data").value=e.dataSources;$("m-must").value=e.must;$("m-mustnot").value=e.mustNot;generate();};
+$("dl-pack").onclick=function(){if(current)dl(current.markdown,current.input.slug+"-design-pack.md","text/markdown");};
+$("copy-pack").onclick=function(){if(!current)return;if(navigator.clipboard)navigator.clipboard.writeText(current.markdown).then(function(){$("status").textContent="Design pack copied.";});};
+$("dl-config").onclick=function(){if(current)dl(JSON.stringify(current.config,null,2),current.input.slug+"-config.json","application/json");};
+$("dl-data").onclick=function(){if(current)dl(current.dataset.example_rows.map(function(r){return JSON.stringify(r);}).join("\n")+"\n",current.input.slug+"-dataset-examples.jsonl","application/json");};
+$("dl-notebook").onclick=function(){if(current)dl(JSON.stringify(current.notebook,null,1),current.input.slug+"-train-unsloth.ipynb","application/json");};
+$("dl-card").onclick=function(){if(current)dl(current.modelCard,"README.md","text/markdown");};
+$("save-design").onclick=function(){if(!current)return;var plans=read("arch1tech_plans",[]);
+  plans.unshift({id:"plan-"+Date.now(),name:current.input.name+" — custom LLM design",job:current.distilledSystemPrompt.split("\n")[0],input:"Custom LLM Studio",action:current.markdown,result:"Reviewable model blueprint + exports",schedule:"On demand",tools:"Unsloth · Hugging Face · Colab/Kaggle (BYO)",edits:[],status:"Lab blueprint",createdAt:new Date().toISOString()});
+  store("arch1tech_plans",plans);$("status").textContent="Saved to My Agents on this device.";};
+$("import-astrid").onclick=function(){if(!current)return;var payload=LLMStudio.buildAstridImport(current);
+  try{localStorage.setItem(LLMStudio.ASTRID_IMPORT_KEY,JSON.stringify(payload));}
+  catch(e){payload.sourceDoc=payload.sourceDoc.slice(0,5000);payload.sourceDocTruncated=true;try{localStorage.setItem(LLMStudio.ASTRID_IMPORT_KEY,JSON.stringify(payload));}catch(e2){$("status").textContent="Import failed: browser storage full.";return;}}
+  location.href="astrid.html?import=llm-studio";};
+</script>
+</body></html>
