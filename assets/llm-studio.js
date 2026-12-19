@@ -39,18 +39,115 @@ function lines(s){return String(s||"").split(/\n+/).map(function(x){return x.rep
 function firstSentence(s){var t=String(s||"").replace(/\s+/g," ").trim();var m=t.match(/^.*?[.!?](\s|$)/);return (m?m[0]:t).slice(0,240).trim();}
 function cap(s,n){s=String(s||"");return s.length>n?s.slice(0,n-1)+"…":s;}
 
+
+/* --- Astrid inference: the user gives a description and/or system prompt.
+   Astrid figures out use case, size, compute, license, data, behaviours —
+   each with evidence from the input and a confidence. Overrides optional. --- */
+var SIGNALS={
+  agent:["agent","tool","tools","browse","execute","autonomous","workflow","function call","api call","plan and act","computer use"],
+  coding:["code","coding","function","bug","repo","repository","sql","debug","developer","programming","refactor","pull request"],
+  support:["customer","support","refund","ticket","billing","help desk","helpdesk","complaint","order status","reservation"],
+  domain:["medical","legal","finance","clinical","compliance","handbook","policy manual","specialist","expert","regulations","diagnosis"],
+  extract:["classify","classification","extract","label","tagging","json output","structured output","sentiment","route messages"],
+  creative:["story","stories","poem","poetry","song","lyrics","character","fiction","screenplay","creative writing"]
+};
+function evidenceFor(text,words){
+  var low=text.toLowerCase(),hits=[];
+  words.forEach(function(w){var i=low.indexOf(w);if(i>=0)hits.push(text.slice(Math.max(0,i-28),i+w.length+28).replace(/\s+/g," ").trim());});
+  return hits.slice(0,3);
+}
+function scoreSignals(text){
+  var low=text.toLowerCase(),scores={};
+  Object.keys(SIGNALS).forEach(function(k){scores[k]=SIGNALS[k].filter(function(w){return low.indexOf(w)>=0;}).length;});
+  return scores;
+}
+function extractBehaviours(text){
+  var must=[],mustNot=[];
+  String(text||"").split(/(?<=[.!?\n])\s+/).forEach(function(sent){
+    var t=sent.replace(/^[-*•\d.)\s]+/,"").trim();if(t.length<8||t.length>220)return;
+    if(/\b(never|do not|don't|must not|no inventing|refuse)\b/i.test(t))mustNot.push(t.replace(/[.]$/,""));
+    else if(/\b(always|must|ensure|escalate|cite|confirm|offer)\b/i.test(t))must.push(t.replace(/[.]$/,""));
+  });
+  return {must:must.slice(0,6),mustNot:mustNot.slice(0,6)};
+}
+function infer(input){
+  input=input||{};
+  var text=[input.description||"",input.systemPrompt||""].join("\n");
+  var low=text.toLowerCase(),scores=scoreSignals(text),inferences=[];
+  // Use case: agent/tool-use wins ties over coding when tools are explicit
+  var ranked=Object.keys(scores).sort(function(a,b){return scores[b]-scores[a];});
+  var useCase="chat",top=ranked[0];
+  if(scores[top]>0)useCase=top;
+  if(scores.agent>0&&scores.coding>0&&/\b(tool|agent|execute|browse)\b/i.test(text))useCase="agent";
+  var ucEv=useCase==="chat"?[]:evidenceFor(text,SIGNALS[useCase]);
+  inferences.push({field:"useCase",label:"Use case",value:useCase,valueLabel:USE_CASES[useCase].name,
+    confidence:useCase==="chat"?"low — no strong signals, defaulted":(scores[useCase]>=3?"high":scores[useCase]===2?"medium":"low"),
+    reasoning:useCase==="chat"?"No strong use-case signals in the input, so Astrid defaults to a general chat assistant. Add detail or override below if that's wrong.":
+      "Your input signals "+USE_CASES[useCase].name.toLowerCase()+" work ("+scores[useCase]+" matching cues).",
+    evidence:ucEv});
+  // Size from complexity
+  var ruleCount=(text.match(/\b(always|never|must|do not|escalate|if)\b/gi)||[]).length;
+  var size="small",sizeWhy="A focused job with a bounded behaviour set fits a small 1–3B model — cheaper, faster, fine-tunable on free GPUs.";
+  if(/\b(phone|edge|offline|on-device|raspberry|embedded|tiny)\b/i.test(text)){size="tiny";sizeWhy="Your input mentions edge/on-device constraints, so Astrid sizes it tiny (<1B) for local inference.";}
+  else if(/\b(enterprise|large|deep reasoning|complex reasoning|14b|32b|70b)\b/i.test(text)){size="large";sizeWhy="Your input asks for large-scale/deep-reasoning capability, so Astrid sizes it 14B+ — with the compute cost that implies.";}
+  else if(useCase==="agent"||useCase==="coding"||useCase==="domain"||ruleCount>=8||text.length>2500){size="medium";sizeWhy="Tool-use/coding/domain work and/or a dense rule set ("+ruleCount+" behaviour cues) needs more capacity — Astrid sizes it medium (7–8B).";}
+  inferences.push({field:"size",label:"Target size",value:size,valueLabel:SIZES[size].name,
+    confidence:size==="small"?"medium":"medium",reasoning:sizeWhy,
+    evidence:evidenceFor(text,["phone","edge","offline","enterprise","tool","code","agent"])});
+  // Compute from size + budget language
+  var compute=size==="large"?"cloud":size==="medium"?"single":"free";
+  var compWhy=size==="large"?"14B+ QLoRA needs cloud GPU time in practice.":size==="medium"?"7–8B QLoRA fits a single 16–24GB GPU; free sessions may time out.":"Tiny/small QLoRA fits free Colab/Kaggle T4-class GPUs.";
+  if(/\b(no budget|free|zero cost|can't pay|cannot pay)\b/i.test(text)){compute="free";compWhy="Your input signals no budget, so Astrid routes to free Colab/Kaggle — and sizes/checkpoints accordingly.";}
+  if(/\b(my gpu|own gpu|rtx|4090|3090|workstation)\b/i.test(text)){compute="single";compWhy="Your input mentions your own GPU, so Astrid routes training there.";}
+  inferences.push({field:"compute",label:"Compute route",value:compute,valueLabel:COMPUTE[compute].name,
+    confidence:"medium",reasoning:compWhy,evidence:evidenceFor(text,["no budget","free","my gpu","rtx","cloud"])});
+  // License from language
+  var license="ooml",licWhy="No licensing language in the input, so Astrid recommends OOML: open use with reciprocity and attribution. Override if you need something else.";
+  if(/\b(private|internal only|proprietary|confidential|not for release|in-house)\b/i.test(text)){license="private";licWhy="Your input signals private/internal use, so Astrid recommends keeping weights and data private.";}
+  else if(/\b(sell|commercial|paying customers|subscription|charge|saas|monetize|monetise)\b/i.test(text)){license="commercial";licWhy="Your input signals commercial use, so Astrid flags commercial licensing — verify the base model permits it before charging.";}
+  else if(/\b(open source|open-source|community|share freely|mit license)\b/i.test(text)){license="open";licWhy="Your input signals open/community release, so Astrid recommends a permissive open route — subject to the base model license.";}
+  inferences.push({field:"license",label:"License recommendation",value:license,valueLabel:LICENSES[license].name,
+    confidence:license==="ooml"?"low — default, no signal":"high",reasoning:licWhy,
+    evidence:evidenceFor(text,["private","internal","proprietary","sell","commercial","subscription","open source","community"])});
+  // Data needs
+  var dataHits=evidenceFor(text,["docs","documentation","tickets","transcripts","handbook","policy","codebase","manual","faq","knowledge base"]);
+  var dataSources=dataHits.length?"Inferred from your input: "+dataHits.join(" · ")+" — confirm you have rights to train/retrieve on each.":
+    "Not named in your input. Astrid proposes: examples of real inputs/outputs for this job, your policy/docs if answers must come from them, and reviewed synthetic rows to fill gaps. Confirm rights for every source.";
+  inferences.push({field:"data",label:"Data needs",value:dataSources,valueLabel:dataHits.length?"Sources named in input":"Proposed by Astrid",
+    confidence:dataHits.length?"medium":"low — gap to confirm",
+    reasoning:dataHits.length?"Your input names source material Astrid can build the dataset/RAG plan around.":"Your input doesn't name data sources — this is a gap Astrid flags rather than invents.",
+    evidence:dataHits});
+  // Route emphasis
+  var knowledgeHeavy=USE_CASES[useCase].knowledge==="high"||dataHits.length>0;
+  inferences.push({field:"route",label:"Route emphasis",value:knowledgeHeavy?"prompt-only → RAG → LoRA":"prompt-only → LoRA",
+    valueLabel:knowledgeHeavy?"Prompt-only, then RAG, then fine-tune":"Prompt-only, then fine-tune",
+    confidence:"medium",
+    reasoning:knowledgeHeavy?"Answers depend on your documents/policy, so retrieval (RAG) likely beats fine-tuning for facts; tune later for tone/format.":"The job is mostly behaviour/format, so a fine-tune after the prompt-only baseline is the lever; add RAG only if evals show knowledge gaps.",
+    evidence:ucEv});
+  var beh=extractBehaviours(text);
+  // Name auto-suggest
+  var name=String(input.name||"").trim();
+  if(!name){var m=text.match(/you are ([A-Z][\w' -]{2,40}?)(?:[.,\n]|$)/i);name=m?m[1].trim():USE_CASES[useCase].name+" model";}
+  return {useCase:useCase,size:size,compute:compute,license:license,dataSources:dataSources,
+    must:beh.must,mustNot:beh.mustNot,name:name,inferences:inferences};
+}
+
 function normalize(input){
   input=input||{};
+  var inf=infer(input),ov=input.overrides||{};
+  function pick(field,valid){return ov[field]&&valid[ov[field]]?ov[field]:inf[field];}
   var d={
-    name:String(input.name||"").trim()||"My Custom Model",
+    name:inf.name,
     description:String(input.description||"").trim(),
     systemPrompt:String(input.systemPrompt||"").trim(),
-    useCase:USE_CASES[input.useCase]?input.useCase:"chat",
-    size:SIZES[input.size]?input.size:"small",
-    compute:COMPUTE[input.compute]?input.compute:"free",
-    license:LICENSES[input.license]?input.license:"ooml",
-    dataSources:String(input.dataSources||"").trim(),
-    must:lines(input.must),mustNot:lines(input.mustNot)
+    useCase:pick("useCase",USE_CASES),
+    size:pick("size",SIZES),
+    compute:pick("compute",COMPUTE),
+    license:pick("license",LICENSES),
+    dataSources:inf.dataSources,
+    must:inf.must,mustNot:inf.mustNot,
+    inferences:inf.inferences,
+    overridden:Object.keys(ov).filter(function(k){return ov[k];})
   };
   d.slug=slug(d.name);
   return d;
@@ -212,7 +309,7 @@ function design(input){
   var d=normalize(input);
   var cfg=configDraft(d),ds=datasetPlan(d);
   var out={
-    input:d,
+    input:d,inferences:d.inferences,
     distilledSystemPrompt:distilledSystemPrompt(d),
     routeLadder:routeLadder(d),
     config:cfg,
@@ -231,6 +328,10 @@ function designMarkdown(o){
   var d=o.input,cfg=o.config,ev=o.evalPlan;
   var L=[];
   L.push("# "+d.name+" — Custom LLM design (Astrid, Arch1tech Studio)");
+  L.push("");
+  L.push("## Astrid figured out (from your input — override in the Studio if wrong)");L.push("");
+  (o.inferences||[]).forEach(function(f){L.push("- **"+f.label+": "+f.valueLabel+"** ("+f.confidence+" confidence) — "+f.reasoning+(f.evidence&&f.evidence.length?" Evidence: \""+f.evidence.join("\" · \"")+"\"":""));});
+  if(d.overridden&&d.overridden.length)L.push("- Overridden by you: "+d.overridden.join(", "));
   L.push("");
   L.push("Use case: "+USE_CASES[d.useCase].name+" · Target: "+SIZES[d.size].name+" · Compute: "+COMPUTE[d.compute].name+" · License: "+LICENSES[d.license].name);
   L.push("");
@@ -305,16 +406,12 @@ function buildAstridImport(o){
 }
 
 var EXAMPLE={
-  name:"TrailPad Support",
-  description:"A customer-support model for TrailPad, a campsite booking app. Answers billing, refund and reservation-change questions from TrailPad policy, in a warm, concise tone. Escalates anything involving safety incidents, chargebacks over $200, or legal threats to a human. (Example — replace with your own.)",
-  systemPrompt:"You are TrailPad Support. Answer from TrailPad policy only. Be warm and concise. If policy doesn't cover it, say so and offer a human. Never promise a refund amount before checking the cancellation window.",
-  useCase:"support",size:"small",compute:"free",license:"ooml",
-  dataSources:"TrailPad help-centre articles, resolved support tickets (anonymised, rights confirmed), synthetic policy Q&A reviewed by support lead.",
-  must:"Cite the policy section you used\nOffer a human handoff when stuck\nConfirm reservation details before changing anything",
-  mustNot:"Invent policy, prices, or refund amounts\nShare another customer's data\nHandle safety incidents or legal threats — escalate"
+  name:"",
+  description:"A customer-support model for TrailPad, a campsite booking app. Answers billing, refund and reservation-change questions from TrailPad policy and help-centre articles, in a warm, concise tone. Escalates anything involving safety incidents, chargebacks over $200, or legal threats to a human. (Example — replace with your own.)",
+  systemPrompt:"You are TrailPad Support. Always cite the policy section you used. Always offer a human handoff when stuck. Never invent policy, prices, or refund amounts. Never share another customer's data. Escalate safety incidents and legal threats to a human."
 };
 
-var api={design:design,normalize:normalize,buildAstridImport:buildAstridImport,EXAMPLE:EXAMPLE,
+var api={design:design,normalize:normalize,infer:infer,buildAstridImport:buildAstridImport,EXAMPLE:EXAMPLE,
   USE_CASES:USE_CASES,SIZES:SIZES,COMPUTE:COMPUTE,LICENSES:LICENSES,ASTRID_IMPORT_KEY:"arch1tech_astrid_import"};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.LLMStudio=api;
