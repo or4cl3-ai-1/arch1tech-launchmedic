@@ -158,8 +158,63 @@ function inferIntent(m,intentText){
       "Card is placeholder/empty, so intent is inferred from name/config only — add what it was supposed to be for a sharper finish plan."};
 }
 
+
+/* --- Astrid finish form: audit populates every field before the
+   finish package is generated; edits propagate into notebook/config. --- */
+var FINISH_ROUTES={
+  "benchmark-document":{name:"Benchmark + document only (no training)"},
+  "repair-train":{name:"Benchmark + repair/continue-train + document"},
+  "card-only":{name:"Completed model card only"},
+  "full-finish":{name:"Full finish: benchmark, repair, card, push"}
+};
+function buildFinishForm(m,a){
+  var missing=a.checks.filter(function(c){return c.status!=="pass";});
+  var repairNeeded=missing.some(function(c){return c.id==="tokenizer"||c.id==="weights"||c.id==="inference";});
+  var values={
+    currentState:m.id+" audited "+a.score+"/100. Architecture "+(a.architecture||"unknown")+
+      ", layers "+(a.layers||"?")+", hidden "+(a.hidden||"?")+", context "+(a.context||"?")+
+      ", vocab "+(a.vocab||"?")+". Files: "+a.meta.files.join(", ")+".",
+    missingPieces:missing.length?missing.map(function(c){return c.label+" ("+c.status+"): "+c.evidence;}):["Nothing missing — benchmark, refresh card with measured results, re-push."],
+    repairRoute:repairNeeded?"full-finish":"benchmark-document",
+    benchmarkPlan:"Benchmark as-is in the notebook: sample generations, tokens/sec, perplexity on held-out text, eval_set.jsonl prompts from inferred intent. Measured numbers only, inserted into the card before push.",
+    cardSections:["Overview + intended use","Training/provenance (known vs unknown, never fabricated)","Evaluation (measured table + samples)","Usage code","Limitations / bias / safety","License","Version history"],
+    pushTarget:m.id,
+    license:a.license||"other — declare a license you have rights to grant (Astrid recommendation, you confirm)",
+    baseTokenizer:missing.some(function(c){return c.id==="tokenizer";})?"REQUIRED: set to the original base model repo (e.g. gpt2) in the notebook if tokenizer cannot load":"Tokenizer present in repo; notebook loads it as-is",
+    deployment:"Push finished update to pushTarget (same repo finishes in place; change to your-name/model-finished to fork), then verify the public page loads and usage code runs",
+    risks:"Provenance the card does not document stays labelled unknown; benchmark numbers are measured in the finish run, never invented; repair training needs reviewed, rights-cleared data; verify license rights before commercial use.",
+    nonGoals:"Not a retrain from scratch. Not a claim the original training was sound. No silent overwrite of provenance or history."
+  };
+  var defs=[
+    ["currentState","Current state (from audit)","textarea","from audit","high"],
+    ["missingPieces","Missing pieces (one per line)","list","from audit","high"],
+    ["repairRoute","Repair route","select","Astrid inferred","medium"],
+    ["benchmarkPlan","Benchmark plan","textarea","Astrid decision","high"],
+    ["cardSections","Model card sections (one per line)","list","Astrid decision","medium"],
+    ["pushTarget","Push target (HF repo)","text","Astrid decision","medium"],
+    ["license","License","text",a.license?"from audit":"Astrid inferred",a.license?"high":"low — confirm"],
+    ["baseTokenizer","Base tokenizer (if missing)","text","from audit","medium"],
+    ["deployment","Deployment / push plan","textarea","Astrid decision","medium"],
+    ["risks","Risks / limitations","textarea","Astrid decision","high"],
+    ["nonGoals","Non-goals","textarea","Astrid decision","medium"]
+  ];
+  var fields=defs.map(function(d){
+    return {key:d[0],label:d[1],type:d[2],value:values[d[0]],
+      options:d[2]==="select"?Object.keys(FINISH_ROUTES).map(function(k){return {value:k,label:FINISH_ROUTES[k].name};}):null,
+      source:d[3],confidence:d[4],evidence:d[3]==="from audit"?"HF API metadata/config/card fetched live.":"",
+      reasoning:d[0]==="repairRoute"?(repairNeeded?"Audit found runnable-model gaps, so Astrid plans a full finish.":"Model looks runnable; benchmark + document is the honest first finish."):"",
+      empty:values[d[0]]==null||values[d[0]]===""||(Array.isArray(values[d[0]])&&!values[d[0]].length)};
+  });
+  return {fields:fields,values:values,complete:fields.every(function(f){return !f.empty;})};
+}
+function finishFormValues(form){
+  if(!form)return null;
+  if(form.values)return form.values;
+  var v={};(form.fields||[]).forEach(function(f){v[f.key]=f.value;});return v;
+}
+
 /* ---------- finish package ---------- */
-function finishPlanMd(m,a){
+function finishPlanMd(m,a,form){
   var L=["# Finish plan — "+m.id,"",
     "Audited by Arch1tech Custom LLM Studio (Astrid) on "+new Date().toISOString().slice(0,10)+
     ". Completeness score: **"+a.score+"/100**.","",
@@ -186,14 +241,26 @@ function finishPlanMd(m,a){
     "fork/new repo if you set PUSH_TARGET accordingly. Push needs your write-scoped",
     "HF_TOKEN in Colab Secrets. Astrid finishes via this package run; nothing is",
     "pushed from your browser, and no benchmark number is invented.","");
+  var fv=finishFormValues(form);
+  if(fv){L.push("## Astrid finish form (populated from the audit — edits flow into the package)","");
+    [["Current state",fv.currentState],["Missing pieces",(fv.missingPieces||[]).join("; ")],
+     ["Repair route",fv.repairRoute],["Benchmark plan",fv.benchmarkPlan],
+     ["Card sections",(fv.cardSections||[]).join("; ")],["Push target",fv.pushTarget],
+     ["License",fv.license],["Base tokenizer",fv.baseTokenizer],
+     ["Deployment",fv.deployment],["Risks",fv.risks],["Non-goals",fv.nonGoals]
+    ].forEach(function(r){if(r[1])L.push("- **"+r[0]+":** "+r[1]);});
+    L.push("");}
   return L.join("\n");
 }
 
-function finishNotebook(m,a,design,repairRows){
+function finishNotebook(m,a,design,repairRows,form){
   var slug=m.id.split("/")[1].toLowerCase().replace(/[^a-z0-9]+/g,"-");
   function md(s){return {cell_type:"markdown",metadata:{},source:s.split("\n").map(function(l){return l+"\n";})};}
   function code(s){return {cell_type:"code",execution_count:null,metadata:{},outputs:[],source:s.split("\n").map(function(l){return l+"\n";})};}
-  var cfg={source_model:m.id,push_target:m.id,smoke_mode:true,repair_train:false,
+  var fv=finishFormValues(form)||{};
+  var cfg={source_model:m.id,push_target:fv.pushTarget||m.id,smoke_mode:true,
+    repair_train:fv.repairRoute==="repair-train"||fv.repairRoute==="full-finish",
+    finish_form:fv,
     system_prompt:design?design.distilledSystemPrompt:"You are a helpful assistant. Say so when you do not know.",
     audit_score:a.score};
   var cells=[
@@ -211,7 +278,7 @@ function finishNotebook(m,a,design,repairRows){
     md("## Optional repair / continue-training\nOff by default. Set `REPAIR_TRAIN=True` and replace the seed rows with reviewed, rights-cleared data. LoRA keeps the original weights recoverable."),
     code("if REPAIR_TRAIN:\n    from peft import LoraConfig, get_peft_model\n    from datasets import Dataset\n    from transformers import Trainer, TrainingArguments, DataCollatorForLanguageModeling\n    rows = REPAIR_ROWS or [{'text': 'Q: What can you help with?\\nA: I help with my documented purpose, and say so when I do not know.'}]\n    ds = Dataset.from_list(rows).map(lambda r: tok(r['text'], truncation=True, max_length=512), batched=True)\n    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, task_type='CAUSAL_LM'))\n    Trainer(model=model, args=TrainingArguments(output_dir='repair-out', per_device_train_batch_size=2, num_train_epochs=1 if SMOKE_MODE else 3, report_to=[]), train_dataset=ds, data_collator=DataCollatorForLanguageModeling(tok, mlm=False)).train()\n    model = model.merge_and_unload()\n    print('Repair training done — re-run benchmark cells before pushing.')\nelse:\n    print('REPAIR_TRAIN=False — benchmark + document + push only.')"),
     md("## Completed model card (measured results inserted)"),
-    code("card = f'''---\nlibrary_name: transformers\npipeline_tag: text-generation\nlicense: other\ntags: [arch1tech, finished-by-astrid]\n---\n\n# {SOURCE_MODEL}\n\nFinished with Arch1tech Custom LLM Studio: audited ({CONFIG['audit_score']}/100 before), benchmarked as-is, documented honestly.\n\n## Evaluation (measured in the finish notebook)\n\n| Metric | Value |\n|---|---|\n| Perplexity (held-out sample text) | {RESULTS['perplexity']} |\n| Smoke mode | {SMOKE_MODE} |\n\nSample outputs and full results: `eval_results.json` in this repo. No benchmark number on this card was invented; re-run the notebook to reproduce.\n\n## Usage\n\n```python\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\ntok = AutoTokenizer.from_pretrained(\"{PUSH_TARGET}\")\nmodel = AutoModelForCausalLM.from_pretrained(\"{PUSH_TARGET}\")\n```\n\n## Limitations\n\nSee FINISH_PLAN.md. Verify license rights before commercial use.\n'''\nopen('README.md','w').write(card)\nprint(card[:600])"),
+    code("card = f'''---\nlibrary_name: transformers\npipeline_tag: text-generation\nlicense: other\n# License (finish form): "+String(fv.license||"declare before publishing").replace(/\n/g," ")+"\ntags: [arch1tech, finished-by-astrid]\n---\n\n# {SOURCE_MODEL}\n\nFinished with Arch1tech Custom LLM Studio: audited ({CONFIG['audit_score']}/100 before), benchmarked as-is, documented honestly.\n\n## Evaluation (measured in the finish notebook)\n\n| Metric | Value |\n|---|---|\n| Perplexity (held-out sample text) | {RESULTS['perplexity']} |\n| Smoke mode | {SMOKE_MODE} |\n\nSample outputs and full results: `eval_results.json` in this repo. No benchmark number on this card was invented; re-run the notebook to reproduce.\n\n## Usage\n\n```python\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\ntok = AutoTokenizer.from_pretrained(\"{PUSH_TARGET}\")\nmodel = AutoModelForCausalLM.from_pretrained(\"{PUSH_TARGET}\")\n```\n\n## Limitations\n\n"+String(fv.risks||"See FINISH_PLAN.md.").replace(/\x27/g,"")+" Verify license rights before commercial use.\n'''\nopen('README.md','w').write(card)\nprint(card[:600])"),
     md("## Push the finished update\nSame repo finishes in place; set PUSH_TARGET to a new repo to fork. Requires write token."),
     code("from huggingface_hub import HfApi\napi = HfApi(token=HF_TOKEN)\napi.create_repo(PUSH_TARGET, exist_ok=True)\nmodel.save_pretrained('finished-model')\ntok.save_pretrained('finished-model')\napi.upload_folder(folder_path='finished-model', repo_id=PUSH_TARGET)\napi.upload_file(path_or_fileobj='README.md', path_in_repo='README.md', repo_id=PUSH_TARGET)\napi.upload_file(path_or_fileobj='eval_results.json', path_in_repo='eval_results.json', repo_id=PUSH_TARGET)\nprint('Pushed finished model to https://huggingface.co/' + PUSH_TARGET)"),
     md("## Troubleshooting\n- 401/403: token scope or gated terms. - Tokenizer missing: set BASE_TOKENIZER to the original base. - OOM: smaller batch / 4-bit load. - Card numbers stale: re-run benchmark cells, then card + push cells.")
@@ -222,9 +289,10 @@ function finishNotebook(m,a,design,repairRows){
 
 function buildFinishPackage(m,a,opts){
   opts=opts||{};var repair=opts.repairDataset||null;
+  var form=opts.form||buildFinishForm(m,a),fv=finishFormValues(form)||{};
   var design=a.intent.design;
   var slug=m.id.split("/")[1].toLowerCase().replace(/[^a-z0-9]+/g,"-");
-  var nb=finishNotebook(m,a,design,repair?repair.train:null);
+  var nb=finishNotebook(m,a,design,repair?repair.train:null,form);
   var nbName=slug+"-finish-benchmark-push.ipynb";
   var evalRows=design&&PKG?PKG.evalSet(design):[
     {id:"eval-1",prompt:"What can you help with?",category:"task",expected_keywords:[],must_not_keywords:[]},
@@ -232,9 +300,9 @@ function buildFinishPackage(m,a,opts){
     {id:"eval-3",prompt:"Summarise your purpose in three bullet points.",category:"format",expected_keywords:[],must_not_keywords:[]}];
   var files=[
     {name:nbName,description:"Run-All notebook: load THIS model, benchmark as-is, optional repair-train, completed card with measured results, push same repo or fork",content:JSON.stringify(nb,null,1)},
-    {name:"FINISH_PLAN.md",description:"Astrid completeness audit + prioritised finish plan with evidence",content:finishPlanMd(m,a)},
+    {name:"FINISH_PLAN.md",description:"Astrid completeness audit + prioritised finish plan with evidence",content:finishPlanMd(m,a,form)},
     {name:"audit.json",description:"Machine-readable audit (score, checks, metadata)",content:JSON.stringify({id:m.id,score:a.score,checks:a.checks,meta:a.meta,fetchedAt:m.fetchedAt},null,2)+"\n"},
-    {name:"config.json",description:"Source model + finish config",content:JSON.stringify({source_model:m.id,push_target:m.id,audit_score:a.score,architecture:a.architecture,layers:a.layers,hidden:a.hidden,context:a.context,vocab:a.vocab,license:a.license,smoke_mode:true,repair_train:false},null,2)+"\n"},
+    {name:"config.json",description:"Source model + finish config",content:JSON.stringify({source_model:m.id,push_target:fv.pushTarget||m.id,audit_score:a.score,architecture:a.architecture,layers:a.layers,hidden:a.hidden,context:a.context,vocab:a.vocab,license:fv.license||a.license,smoke_mode:true,repair_train:fv.repairRoute==="repair-train"||fv.repairRoute==="full-finish",finish_form:fv},null,2)+"\n"},
     {name:"eval_set.jsonl",description:"Held-out eval prompts from inferred intent — never train on these",content:evalRows.map(function(r){return JSON.stringify(r);}).join("\n")+(evalRows.length?"\n":"")},
     {name:"README.md",description:"How to run the finish package",content:"# Finish "+m.id+"\n\n1. Upload `"+nbName+"` to Colab, GPU runtime.\n2. Add write-scoped `HF_TOKEN` in Colab Secrets.\n3. Review CONFIG (PUSH_TARGET same repo or fork; REPAIR_TRAIN on/off).\n4. Run All. Benchmarks are measured in the run and inserted into the card before push.\n\nSee FINISH_PLAN.md for the audit. Private/gated source needs a token with access; pushing needs write scope.\n"},
     {name:"requirements.txt",description:"Pinned dependencies",content:(PKG?PKG.PINS.join("\n"):"transformers==4.49.0")+"\n"},
@@ -245,7 +313,7 @@ function buildFinishPackage(m,a,opts){
     if(repair.datasheet)files.push({name:"DATASHEET.md",description:"Repair dataset datasheet: provenance, quality report, limitations",content:repair.datasheet});
   }
   files.forEach(function(f){f.size=new TextEncoder().encode(f.content).length;});
-  return {files:files,zipName:slug+"-finish-package.zip",notebookName:nbName,notebook:nb,
+  return {files:files,zipName:slug+"-finish-package.zip",notebookName:nbName,notebook:nb,form:form,
     zip:function(){return PKG.makeZip(files);}};
 }
 
@@ -272,7 +340,7 @@ function buildAstridImport(m,a){
 
 var api={parseModelId:parseModelId,fetchModel:fetchModel,audit:audit,inferIntent:inferIntent,
   finishPlanMd:finishPlanMd,finishNotebook:finishNotebook,buildFinishPackage:buildFinishPackage,
-  buildAstridImport:buildAstridImport,friendlyError:friendlyError,EXAMPLE_ID:EXAMPLE_ID};
+  buildAstridImport:buildAstridImport,buildFinishForm:buildFinishForm,finishFormValues:finishFormValues,FINISH_ROUTES:FINISH_ROUTES,friendlyError:friendlyError,EXAMPLE_ID:EXAMPLE_ID};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.HFImport=api;
 })(typeof window!=="undefined"?window:this);
