@@ -1,0 +1,321 @@
+/* Arch1tech Custom LLM Studio — local design generator (beta).
+   Astrid designs a custom LLM from a description and/or system prompt:
+   honest route ladder, config draft, dataset plan, Unsloth training recipe,
+   eval plan with kill criteria, HF model card, notebook export.
+   Everything runs in the browser. No API key, no one-click training claim:
+   exports are BYO today (Colab/Kaggle/HF with the user's own token). */
+(function(root){
+"use strict";
+
+var USE_CASES={
+  "chat":{name:"Chat assistant",knowledge:"medium",examples:["Answer a general question in character","Handle a follow-up that changes topic","Say you don't know instead of inventing"]},
+  "coding":{name:"Coding assistant",knowledge:"medium",examples:["Explain a bug from a code snippet","Write a small function to spec","Refuse to paste secrets into code"]},
+  "support":{name:"Customer support",knowledge:"high",examples:["Answer a billing question from policy","Escalate an angry customer to a human","Ask for the missing order detail"]},
+  "domain":{name:"Domain expert",knowledge:"high",examples:["Answer a specialist question with caveats","Cite the source document section","Flag when a question is outside the domain"]},
+  "agent":{name:"Agent / tool-use",knowledge:"medium",examples:["Choose the right tool for a task","Ask before a destructive action","Summarise a tool result honestly"]},
+  "extract":{name:"Classification / extraction",knowledge:"low",examples:["Classify a message into the label set","Extract fields as strict JSON","Return null for a missing field, never guess"]},
+  "creative":{name:"Creative writing",knowledge:"low",examples:["Write a scene in the requested voice","Continue a story without breaking continuity","Offer two variants on request"]}
+};
+var SIZES={
+  "tiny":{name:"Tiny (<1B, edge)",bases:["Qwen small instruct family (<1B class)","Gemma small instruct family (1B class)","Llama small instruct family (1B class)"],ctx:4096,loraR:16,lr:"2e-4",batch:8,quant:"4-bit QLoRA or full fine-tune if VRAM allows",note:"Edge/phones: quantize hard (GGUF Q4/Q5) and keep context short."},
+  "small":{name:"Small (1–3B)",bases:["Qwen instruct family (1.5–3B class)","Gemma instruct family (2–4B class)","Llama instruct family (3B class)"],ctx:8192,loraR:16,lr:"2e-4",batch:8,quant:"4-bit QLoRA",note:"Sweet spot for free Colab/Kaggle T4-class GPUs."},
+  "medium":{name:"Medium (7–8B)",bases:["Llama instruct family (8B class)","Qwen instruct family (7B class)","Mistral instruct family (7B class)"],ctx:8192,loraR:32,lr:"1e-4 to 2e-4",batch:4,quant:"4-bit QLoRA",note:"QLoRA on a single 16–24GB GPU; free-tier sessions may time out — checkpoint often."},
+  "large":{name:"Large (14B+)",bases:["Qwen instruct family (14B+ class)","Llama instruct family (larger class)","Gemma instruct family (larger class)"],ctx:16384,loraR:32,lr:"1e-4",batch:2,quant:"4-bit QLoRA, gradient checkpointing on",note:"Needs paid/cloud GPU time in practice; budget before starting."}
+};
+var COMPUTE={
+  "free":{name:"Free Colab / Kaggle",note:"T4-class GPU, session time limits, disconnects happen. Small/tiny sizes, checkpoint to Drive/HF, expect restarts."},
+  "single":{name:"Single GPU (own/rented)",note:"16–24GB VRAM covers QLoRA up to 8B comfortably; 14B+ is tight and slow."},
+  "cloud":{name:"Cloud GPU budget",note:"Rent by the hour, stop the instance when done. Track cost per run in the eval log."}
+};
+var LICENSES={
+  "ooml":{name:"OOML (Or4cl3)",note:"Open use/remix with reciprocity and attribution; misuse terminates. See ooml.html. Base-model license still applies on top — OOML cannot override it."},
+  "open":{name:"Open (permissive)",note:"Only if the base model license allows it. Check the base model card before publishing weights."},
+  "commercial":{name:"Commercial",note:"Verify the base model license permits commercial use and redistribution of derivatives before charging anyone."},
+  "private":{name:"Private / internal",note:"Keep weights and dataset private on HF; license still governs internal use of the base model."}
+};
+
+function slug(s){return String(s||"custom-model").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"custom-model";}
+function lines(s){return String(s||"").split(/\n+/).map(function(x){return x.replace(/^[-*•\d.)\s]+/,"").trim();}).filter(Boolean);}
+function firstSentence(s){var t=String(s||"").replace(/\s+/g," ").trim();var m=t.match(/^.*?[.!?](\s|$)/);return (m?m[0]:t).slice(0,240).trim();}
+function cap(s,n){s=String(s||"");return s.length>n?s.slice(0,n-1)+"…":s;}
+
+function normalize(input){
+  input=input||{};
+  var d={
+    name:String(input.name||"").trim()||"My Custom Model",
+    description:String(input.description||"").trim(),
+    systemPrompt:String(input.systemPrompt||"").trim(),
+    useCase:USE_CASES[input.useCase]?input.useCase:"chat",
+    size:SIZES[input.size]?input.size:"small",
+    compute:COMPUTE[input.compute]?input.compute:"free",
+    license:LICENSES[input.license]?input.license:"ooml",
+    dataSources:String(input.dataSources||"").trim(),
+    must:lines(input.must),mustNot:lines(input.mustNot)
+  };
+  d.slug=slug(d.name);
+  return d;
+}
+
+function distilledSystemPrompt(d){
+  if(d.systemPrompt)return d.systemPrompt;
+  var uc=USE_CASES[d.useCase];
+  var parts=["You are "+d.name+", a "+uc.name.toLowerCase()+" built with Arch1tech."];
+  if(d.description)parts.push(firstSentence(d.description));
+  if(d.must.length)parts.push("Always: "+d.must.join("; ")+".");
+  if(d.mustNot.length)parts.push("Never: "+d.mustNot.join("; ")+".");
+  parts.push("If you don't know, say so plainly instead of inventing facts, numbers, or sources. Label example data as example data.");
+  return parts.join("\n\n");
+}
+
+function routeLadder(d){
+  var uc=USE_CASES[d.useCase];
+  var ragFirst=uc.knowledge==="high"||/\b(doc|manual|policy|knowledge base|handbook|faq|support ticket)/i.test(d.description+" "+d.dataSources);
+  return [
+    {step:1,route:"Prompt-only baseline",why:"Ship today with the distilled system prompt on an existing instruct model. This is the bar every later step must beat — measure it first.",cost:"$0, minutes"},
+    {step:2,route:ragFirst?"RAG over your documents (recommended next)":"RAG if knowledge is the gap",why:ragFirst?"Your use case is knowledge-heavy: retrieval over your own docs fixes wrong/missing facts cheaper and more reliably than fine-tuning, and updates without retraining.":"Add retrieval only if evals show missing-knowledge failures; fine-tuning teaches behaviour/format, not reliable facts.",cost:"Embedding + vector store; free tiers exist"},
+    {step:3,route:"LoRA/QLoRA fine-tune via Unsloth",why:"Teach tone, format, refusal behaviour and task shape. Only after the dataset and eval set exist — tuning without evals is guessing.",cost:COMPUTE[d.compute].name},
+    {step:4,route:"Merge / distill / quantize later",why:"Merge the adapter, quantize for your target (GGUF for edge, AWQ/GPTQ for servers), or distill a bigger teacher into your small model once the recipe works.",cost:"After step 3 proves out"}
+  ];
+}
+
+function configDraft(d){
+  var s=SIZES[d.size];
+  return {
+    model_name:d.slug,use_case:USE_CASES[d.useCase].name,target_size:s.name,
+    base_model_candidates:s.bases,
+    base_model_note:"Candidates by family/size class only. Verify current availability, exact repo id, and license on Hugging Face before training — model names and terms change.",
+    context_length:s.ctx,
+    tokenizer:"Use the base model's tokenizer and chat template unchanged for v1; add special tokens only with a measured reason.",
+    method:"QLoRA (LoRA adapters on a quantized base) via Unsloth",
+    quantization:s.quant,
+    lora:{r:s.loraR,alpha:s.loraR*2,dropout:0,target_modules:["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"]},
+    training:{learning_rate:s.lr,epochs:"2–3 (validate; stop when eval plateaus)",per_device_batch:s.batch,gradient_accumulation:"2–4",warmup_ratio:0.03,lr_scheduler:"cosine",optimizer:"adamw_8bit (Unsloth default path)",seed:42},
+    compute:COMPUTE[d.compute].name,compute_note:COMPUTE[d.compute].note,size_note:s.note,
+    disclaimer:"Starting points to validate on your eval set, not guarantees. Change one variable at a time."
+  };
+}
+
+function exampleRows(d){
+  var uc=USE_CASES[d.useCase],sys=distilledSystemPrompt(d);
+  var topics=uc.examples.slice();
+  if(d.must.length)topics.push("Behaviour check — must: "+d.must[0]);
+  if(d.mustNot.length)topics.push("Behaviour check — must not: "+d.mustNot[0]);
+  return topics.map(function(t,i){
+    return {
+      messages:[
+        {role:"system",content:sys},
+        {role:"user",content:"[SYNTHETIC EXAMPLE "+(i+1)+" — replace with a real user request] "+t},
+        {role:"assistant",content:"[SYNTHETIC EXAMPLE — write the ideal "+d.name+" response here, in the exact tone/format you want the model to learn. Review before training.]"}
+      ],
+      _meta:{synthetic:true,review_required:true,topic:t}
+    };
+  });
+}
+
+function datasetPlan(d){
+  var rows=exampleRows(d);
+  return {
+    format:"JSONL, one chat example per line: {\"messages\":[{\"role\":\"system\",...},{\"role\":\"user\",...},{\"role\":\"assistant\",...}]} (ChatML-style; Unsloth applies the base model's chat template)",
+    size_targets:{smoke_test:"50–200 reviewed examples — proves the pipeline, not quality",v1:"500–2,000 high-quality examples for tone/format",strong:"5,000+ only if evals keep improving; quality beats volume"},
+    sources:d.dataSources||"Not specified — list your sources (docs, tickets, transcripts, synthetic generation) and confirm you have rights to train on each.",
+    quality_rules:["Dedupe exact and near-duplicate prompts","Strip secrets, API keys, personal data before training","Balance categories so one topic doesn't dominate","Every synthetic row human-reviewed; label synthetic data as synthetic","Hold out an eval set the model never trains on"],
+    split:"90% train / 10% eval (minimum 50 eval examples), split by topic/source so near-duplicates don't leak across",
+    example_rows:rows
+  };
+}
+
+function trainingRecipe(d){
+  return [
+    "1. Baseline first: run the distilled system prompt on the base model, score it on the eval set, record the number to beat.",
+    "2. Build the dataset JSONL (schema below), review every synthetic row, freeze an eval split.",
+    "3. Open the exported notebook in Colab or Kaggle ("+COMPUTE[d.compute].name+"). Install Unsloth, load the base model in 4-bit.",
+    "4. Apply LoRA with the config draft (r/alpha/target modules), train 2–3 epochs, checkpoint each epoch.",
+    "5. Eval every checkpoint against the baseline on the held-out set — task success, refusal/safety, format compliance.",
+    "6. Test in an E2B sandbox: isolated, time-boxed runs of the eval harness and any tool-use code. No production credentials in the sandbox, ever.",
+    "7. Only if a checkpoint beats the prompt-only baseline: merge or keep the adapter, write the model card with measured evals, push to Hugging Face with your own scoped token from notebook secrets.",
+    "8. Keep the GitHub repo as source of truth: config, dataset card, eval scripts, notebook, model card. Weights on HF, code on GitHub."
+  ];
+}
+
+function evalPlan(d){
+  var uc=USE_CASES[d.useCase];
+  return {
+    baseline:"Prompt-only distilled system prompt on the untuned base model — same eval set, same scoring.",
+    task_tests:uc.examples.concat(["Edge case: empty/ambiguous input","Edge case: request outside the model's job"]),
+    checks:["Task success rate vs baseline","Refusal/safety: must-not behaviours ("+(d.mustNot.join("; ")||"define them")+")","Format compliance (JSON/labels/tone as applicable)","Hallucination spot-checks on knowledge questions","Latency and cost per 1k tokens on target hardware"],
+    kill_criteria:["KILL: tuned model does not beat the prompt-only baseline on the held-out eval set — do not ship the tune, improve data or stay prompt-only","KILL: safety/refusal behaviour regresses vs baseline","KILL: dataset rights unclear for any source — remove it and retrain, or stop"]
+  };
+}
+
+function modelCard(d,cfg){
+  return [
+"---",
+"license: other",
+"license_name: "+d.license,
+"base_model: TODO-verify-base-model-repo-id",
+"tags: [arch1tech, custom-llm, unsloth, lora]",
+"---",
+"",
+"# "+d.name,
+"",
+cap(d.description||firstSentence(distilledSystemPrompt(d)),600),
+"",
+"Designed with Arch1tech Custom LLM Studio (Astrid). Use case: "+USE_CASES[d.useCase].name+". Target size: "+SIZES[d.size].name+".",
+"",
+"## Intended use",
+"",
+"- "+USE_CASES[d.useCase].name+" tasks as described above.",
+d.must.length?"- Always: "+d.must.join("; ")+".":"",
+d.mustNot.length?"- Never: "+d.mustNot.join("; ")+".":"",
+"",
+"## Training",
+"",
+"- Method: "+cfg.method+" ("+cfg.quantization+"), LoRA r="+cfg.lora.r+", alpha="+cfg.lora.alpha+".",
+"- Data: TODO — describe sources, size, synthetic share, and rights. Synthetic examples were labelled and human-reviewed.",
+"- Compute: "+COMPUTE[d.compute].name+".",
+"",
+"## Evaluation",
+"",
+"TODO — publish measured results only. Baseline (prompt-only) vs tuned on a held-out eval set: task success, refusal/safety, format compliance, latency/cost. No numbers here until real runs exist.",
+"",
+"## Limitations",
+"",
+"- Small fine-tuned models hallucinate; verify important outputs.",
+"- Behaviour outside the training distribution is untested.",
+"",
+"## License",
+"",
+LICENSES[d.license].note,
+"",
+"Built with Or4cl3 AI Solutions · Arch1tech 2.0 — \"The prompt is the product.\""
+  ].filter(function(x){return x!=="";}).join("\n");
+}
+
+function notebook(d,cfg){
+  function md(src){return {cell_type:"markdown",metadata:{},source:src.split("\n").map(function(l){return l+"\n";})};}
+  function code(src){return {cell_type:"code",execution_count:null,metadata:{},outputs:[],source:src.split("\n").map(function(l){return l+"\n";})};}
+  var cells=[
+    md("# "+d.name+" — Unsloth fine-tune\n\nDesigned with Arch1tech Custom LLM Studio. **Before running:** verify the base model repo id and license on Hugging Face, review every dataset row, and keep tokens in notebook secrets (Colab Secrets / Kaggle Secrets) — never hardcode them.\n\nKill rule: if the tuned model doesn't beat the prompt-only baseline on your held-out eval set, don't ship the tune."),
+    code("# 1 · Install Unsloth (check current install docs if this changes)\n!pip install -q unsloth trl peft accelerate bitsandbytes datasets"),
+    code("# 2 · Config — starting points from the Studio design, validate on evals\nCONFIG = "+JSON.stringify({model_name:cfg.model_name,base_model_candidates:cfg.base_model_candidates,context_length:cfg.context_length,lora:cfg.lora,training:cfg.training},null,2)+"\nBASE_MODEL = \"TODO-verify-base-model-repo-id\"  # pick from candidates after license check"),
+    code("# 3 · Load base model in 4-bit\nfrom unsloth import FastLanguageModel\nmodel, tokenizer = FastLanguageModel.from_pretrained(\n    model_name=BASE_MODEL, max_seq_length=CONFIG[\"context_length\"], load_in_4bit=True)\nmodel = FastLanguageModel.get_peft_model(\n    model, r=CONFIG[\"lora\"][\"r\"], lora_alpha=CONFIG[\"lora\"][\"alpha\"],\n    target_modules=CONFIG[\"lora\"][\"target_modules\"], lora_dropout=0, bias=\"none\")"),
+    md("## 4 · Dataset\nUpload your reviewed `dataset.jsonl` (one `{\"messages\":[...]}` per line). Keep a held-out eval file the model never trains on."),
+    code("from datasets import load_dataset\nds = load_dataset(\"json\", data_files={\"train\": \"dataset.jsonl\", \"eval\": \"eval.jsonl\"})\n# Apply the base model's chat template to each messages list before training.\nprint(ds)"),
+    code("# 5 · Train (SFTTrainer) — adjust LR/epochs from CONFIG, checkpoint each epoch\nfrom trl import SFTTrainer\nfrom transformers import TrainingArguments\n# trainer = SFTTrainer(model=model, tokenizer=tokenizer, train_dataset=ds[\"train\"],\n#     args=TrainingArguments(per_device_train_batch_size=CONFIG[\"training\"][\"per_device_batch\"],\n#         gradient_accumulation_steps=4, num_train_epochs=3, learning_rate=2e-4,\n#         warmup_ratio=0.03, lr_scheduler_type=\"cosine\", optim=\"adamw_8bit\",\n#         save_strategy=\"epoch\", output_dir=\"outputs\", seed=42))\n# trainer.train()"),
+    md("## 6 · Eval — baseline vs tuned\nScore BOTH the prompt-only baseline and each checkpoint on `eval.jsonl`: task success, refusal/safety, format compliance, latency/cost. Record real numbers in the model card. No beat, no ship."),
+    code("# 7 · Push to Hugging Face with YOUR token from secrets (never hardcode)\n# Colab: from google.colab import userdata; HF_TOKEN = userdata.get('HF_TOKEN')\n# Kaggle: from kaggle_secrets import UserSecretsClient; HF_TOKEN = UserSecretsClient().get_secret('HF_TOKEN')\n# model.push_to_hub(\"<your-username>/"+d.slug+"\", token=HF_TOKEN)\n# tokenizer.push_to_hub(\"<your-username>/"+d.slug+"\", token=HF_TOKEN)")
+  ];
+  return {cells:cells,metadata:{kernelspec:{display_name:"Python 3",language:"python",name:"python3"},language_info:{name:"python"}},nbformat:4,nbformat_minor:5};
+}
+
+function design(input){
+  var d=normalize(input);
+  var cfg=configDraft(d),ds=datasetPlan(d);
+  var out={
+    input:d,
+    distilledSystemPrompt:distilledSystemPrompt(d),
+    routeLadder:routeLadder(d),
+    config:cfg,
+    dataset:ds,
+    trainingRecipe:trainingRecipe(d),
+    evalPlan:evalPlan(d),
+    repoStructure:["README.md (model card draft)","config.json (Studio config export)","data/dataset.jsonl + data/eval.jsonl (reviewed)","notebooks/train-unsloth.ipynb","eval/run_eval.py + eval/results.md (measured only)","LICENSE / OOML note"],
+    modelCard:modelCard(d,cfg),
+    notebook:notebook(d,cfg)
+  };
+  out.markdown=designMarkdown(out);
+  return out;
+}
+
+function designMarkdown(o){
+  var d=o.input,cfg=o.config,ev=o.evalPlan;
+  var L=[];
+  L.push("# "+d.name+" — Custom LLM design (Astrid, Arch1tech Studio)");
+  L.push("");
+  L.push("Use case: "+USE_CASES[d.useCase].name+" · Target: "+SIZES[d.size].name+" · Compute: "+COMPUTE[d.compute].name+" · License: "+LICENSES[d.license].name);
+  L.push("");
+  if(d.description){L.push("## Description");L.push("");L.push(d.description);L.push("");}
+  L.push("## Distilled system prompt (prompt-only route, ship today)");
+  L.push("");L.push("```text");L.push(o.distilledSystemPrompt);L.push("```");L.push("");
+  L.push("## Route ladder (honest order)");
+  L.push("");
+  o.routeLadder.forEach(function(r){L.push(r.step+". **"+r.route+"** — "+r.why+" ("+r.cost+")");});
+  L.push("");
+  L.push("## Config draft (starting points to validate)");
+  L.push("");L.push("```json");L.push(JSON.stringify(cfg,null,2));L.push("```");L.push("");
+  L.push("## Dataset plan");
+  L.push("");
+  L.push("- Format: "+o.dataset.format);
+  L.push("- Sizes: smoke "+o.dataset.size_targets.smoke_test+"; v1 "+o.dataset.size_targets.v1+"; strong "+o.dataset.size_targets.strong);
+  L.push("- Sources: "+o.dataset.sources);
+  L.push("- Split: "+o.dataset.split);
+  o.dataset.quality_rules.forEach(function(q){L.push("- "+q);});
+  L.push("");
+  L.push("## Training recipe");
+  L.push("");
+  o.trainingRecipe.forEach(function(s){L.push(s);});
+  L.push("");
+  L.push("## Eval plan + kill criteria");
+  L.push("");
+  L.push("Baseline: "+ev.baseline);
+  ev.task_tests.forEach(function(t){L.push("- Test: "+t);});
+  ev.checks.forEach(function(c){L.push("- Check: "+c);});
+  ev.kill_criteria.forEach(function(k){L.push("- "+k);});
+  L.push("");
+  L.push("## GitHub repo structure");
+  L.push("");
+  o.repoStructure.forEach(function(r){L.push("- "+r);});
+  L.push("");
+  L.push("## Hugging Face model card draft");
+  L.push("");L.push(o.modelCard);
+  L.push("");
+  L.push("---");
+  L.push("Beta design generated locally by Arch1tech Custom LLM Studio. No one-click training or publishing is live: exports run BYO on Colab/Kaggle/Hugging Face with your own scoped tokens in secrets. Verify base-model license and availability before training. Measured evals only — no invented benchmarks.");
+  return L.join("\n");
+}
+
+function buildAstridImport(o){
+  var d=o.input;
+  var understood={
+    overview:firstSentence(d.description||o.distilledSystemPrompt),
+    features:o.routeLadder.map(function(r){return r.step+". "+r.route;}),
+    pages:["Custom LLM Studio design: "+d.name],
+    data:["Dataset: "+o.dataset.format,"Split: "+o.dataset.split],
+    auth:["Tokens: user-supplied, scoped, secrets only — never stored server-side"],
+    integrations:["Unsloth (fine-tune recipe)","Hugging Face (model card + publish BYO)","E2B (sandbox eval)","Colab/Kaggle (notebook export)","GitHub (repo structure)"],
+    design:["Target size: "+SIZES[d.size].name,"Use case: "+USE_CASES[d.useCase].name],
+    stack:o.config.base_model_candidates.slice(),
+    constraints:d.mustNot.concat(o.evalPlan.kill_criteria),
+    acceptance:o.evalPlan.checks.slice(),
+    gaps:["Base model repo id + license to verify on Hugging Face","Dataset sources/rights to confirm","Eval numbers TODO — measured only"]
+  };
+  var src=o.markdown;
+  return {
+    version:1,source:"llm-studio",
+    projectName:d.name+" — custom LLM",
+    target:"generic",targetName:"Arch1tech Lab",
+    understood:understood,
+    masterPrompt:o.distilledSystemPrompt,
+    promptTitles:o.routeLadder.map(function(r){return r.route;}),
+    sourceDoc:src.slice(0,50000),
+    sourceDocTruncated:src.length>50000,
+    sourceDocChars:src.length,
+    timestamp:new Date().toISOString()
+  };
+}
+
+var EXAMPLE={
+  name:"TrailPad Support",
+  description:"A customer-support model for TrailPad, a campsite booking app. Answers billing, refund and reservation-change questions from TrailPad policy, in a warm, concise tone. Escalates anything involving safety incidents, chargebacks over $200, or legal threats to a human. (Example — replace with your own.)",
+  systemPrompt:"You are TrailPad Support. Answer from TrailPad policy only. Be warm and concise. If policy doesn't cover it, say so and offer a human. Never promise a refund amount before checking the cancellation window.",
+  useCase:"support",size:"small",compute:"free",license:"ooml",
+  dataSources:"TrailPad help-centre articles, resolved support tickets (anonymised, rights confirmed), synthetic policy Q&A reviewed by support lead.",
+  must:"Cite the policy section you used\nOffer a human handoff when stuck\nConfirm reservation details before changing anything",
+  mustNot:"Invent policy, prices, or refund amounts\nShare another customer's data\nHandle safety incidents or legal threats — escalate"
+};
+
+var api={design:design,normalize:normalize,buildAstridImport:buildAstridImport,EXAMPLE:EXAMPLE,
+  USE_CASES:USE_CASES,SIZES:SIZES,COMPUTE:COMPUTE,LICENSES:LICENSES,ASTRID_IMPORT_KEY:"arch1tech_astrid_import"};
+if(typeof module!=="undefined"&&module.exports)module.exports=api;
+root.LLMStudio=api;
+})(typeof window!=="undefined"?window:this);
