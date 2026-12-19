@@ -91,7 +91,7 @@ function showImport(payload,opts){
  opts=opts||{};importContext=payload;
  var u=payload.understood||{};
  $("mode").value="Mission";
- $("import-title").textContent="Imported from VibeCodeAI: "+payload.projectName;
+ $("import-title").textContent="Imported from "+(payload.source==="llm-studio"?"Custom LLM Studio":"VibeCodeAI")+": "+payload.projectName;
  $("import-summary").textContent=(u.features||[]).length+" features · "+(u.pages||[]).length+" pages · "+(u.data||[]).length+" data entities · target "+(payload.targetName||"generic")+
    ((u.gaps||[]).length?" · "+u.gaps.length+" gap(s) flagged":" · no major gaps flagged")+
    (payload.sourceDocTruncated?" · source doc trimmed for device storage ("+(payload.sourceDocChars||0).toLocaleString()+" chars total)":"")+
@@ -99,7 +99,7 @@ function showImport(payload,opts){
  $("import-chip").textContent="Context: "+payload.projectName+" ("+(payload.targetName||"generic")+") — stays loaded until you clear it";
  $("import-card").classList.remove("hidden");
  if(opts.prefill!==false)$("prompt").value=VibeCodeAI.missionBrief(payload);
- if(opts.announce)addMsg("Astrid","Imported \""+payload.projectName+"\" from VibeCodeAI: "+(u.features||[]).length+" features, "+(u.pages||[]).length+" pages, "+(u.data||[]).length+" data entities"+((u.gaps||[]).length?", with "+u.gaps.length+" gap(s) flagged":"")+". I have loaded it as context and drafted your Mission brief. Tap \"Build agent plan from this\" and I will build the plan from your document, not a generic template.");
+ if(opts.announce)addMsg("Astrid","Imported \""+payload.projectName+"\" from "+(payload.source==="llm-studio"?"Custom LLM Studio":"VibeCodeAI")+": "+(u.features||[]).length+" features, "+(u.pages||[]).length+" pages, "+(u.data||[]).length+" data entities"+((u.gaps||[]).length?", with "+u.gaps.length+" gap(s) flagged":"")+". I have loaded it as context and drafted your Mission brief. Tap \"Build agent plan from this\" and I will build the plan from your document, not a generic template.");
 }
 function clearImport(){
  importContext=null;
