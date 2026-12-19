@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+# After publishing, point this at the live sitemap:
+# Sitemap: https://or4cl3-ai-1.github.io/arch1tech-launchmedic/sitemap.xml
