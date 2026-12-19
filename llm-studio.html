@@ -5,36 +5,20 @@
 <header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="llm-studio.html" aria-current="page">LLM Studio</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
 <main>
 <div class="hero"><div class="wrap"><p class="eyebrow">Custom LLM Studio · Astrid designs it · No API key required</p>
-<h1>Describe the model.<br><em>Astrid designs the LLM.</em></h1>
-<p class="muted" style="font-size:1.1rem;max-width:820px">Give a text description, a system prompt, or both. Astrid turns it into a custom LLM blueprint: the honest route ladder (prompt-only first, RAG, then Unsloth fine-tune), config draft, dataset plan, eval plan with kill criteria, a Hugging Face model card, and a Colab/Kaggle training notebook you run with your own tokens.</p>
+<h1>Give Astrid the description or system prompt.<br><em>She figures out the rest.</em></h1>
+<p class="muted" style="font-size:1.1rem;max-width:820px">That's the whole input — no use-case, size, compute or license forms. Astrid infers all of that from your text, shows her reasoning and confidence, and turns it into a custom LLM blueprint: the honest route ladder (prompt-only first, RAG, then Unsloth fine-tune), config draft, dataset plan, eval plan with kill criteria, a Hugging Face model card, and a Colab/Kaggle training notebook you run with your own tokens.</p>
 <p><span class="pill">Runs 100% in your browser</span> <span class="pill grey">Local design generator beta</span> <span class="pill gold">Exports BYO today — no one-click training claim</span></p></div></div>
 
 <section><div class="wrap">
 <div class="card">
 <h2>1 · Describe your model</h2>
-<label for="m-name">Model name</label>
+<label for="m-name">Model name (optional — Astrid suggests one)</label>
 <input id="m-name" type="text" placeholder="e.g. TrailPad Support">
 <label for="m-desc">Description — what should this model do, for whom, in what tone?</label>
 <textarea id="m-desc" style="min-height:150px" placeholder="A support model for my booking app. Answers billing and refund questions from our policy, warm and concise, escalates safety issues to a human…"></textarea>
 <label for="m-sys">System prompt (optional — paste yours, or Astrid distils one from the description)</label>
 <textarea id="m-sys" style="min-height:120px" placeholder="You are… Always… Never…"></textarea>
-<div class="grid grid2">
-<div><label for="m-use">Use case</label><select id="m-use">
-<option value="chat">Chat assistant</option><option value="coding">Coding assistant</option><option value="support">Customer support</option><option value="domain">Domain expert</option><option value="agent">Agent / tool-use</option><option value="extract">Classification / extraction</option><option value="creative">Creative writing</option></select></div>
-<div><label for="m-size">Target size</label><select id="m-size">
-<option value="tiny">Tiny (&lt;1B, edge)</option><option value="small" selected>Small (1–3B)</option><option value="medium">Medium (7–8B)</option><option value="large">Large (14B+)</option></select></div>
-<div><label for="m-compute">Compute budget</label><select id="m-compute">
-<option value="free">Free Colab / Kaggle</option><option value="single">Single GPU (own/rented)</option><option value="cloud">Cloud GPU budget</option></select></div>
-<div><label for="m-license">License preference</label><select id="m-license">
-<option value="ooml">OOML (Or4cl3)</option><option value="open">Open (permissive)</option><option value="commercial">Commercial</option><option value="private">Private / internal</option></select></div>
-</div>
-<label for="m-data">Data sources (what would it train / retrieve from? Confirm you have rights.)</label>
-<textarea id="m-data" style="min-height:80px" placeholder="Help-centre articles, anonymised resolved tickets, product docs…"></textarea>
-<div class="grid grid2">
-<div><label for="m-must">Must behaviours (one per line)</label><textarea id="m-must" style="min-height:90px" placeholder="Cite the policy section&#10;Offer a human handoff when stuck"></textarea></div>
-<div><label for="m-mustnot">Must-not behaviours (one per line)</label><textarea id="m-mustnot" style="min-height:90px" placeholder="Invent prices or policy&#10;Share another customer's data"></textarea></div>
-</div>
-<p class="small muted">Your description never leaves this device. Design generation is local and honest about its limits: starting points to validate, not guarantees.</p>
+<p class="small muted">Astrid infers use case, target size, compute route, license, data needs and route from your text — with evidence and confidence, overridable after. Your description never leaves this device. Design generation is local and honest about its limits: starting points to validate, not guarantees.</p>
 <div class="cta-row">
 <button class="btn" id="generate" type="button">Astrid, design my model</button>
 <button class="btn secondary" id="example" type="button">Load example (TrailPad Support)</button>
@@ -84,25 +68,34 @@
 <script>
 var current=null;
 function val(id){return $(id).value;}
-function gather(){return {name:val("m-name"),description:val("m-desc"),systemPrompt:val("m-sys"),useCase:val("m-use"),size:val("m-size"),compute:val("m-compute"),license:val("m-license"),dataSources:val("m-data"),must:val("m-must"),mustNot:val("m-mustnot")};}
+function gather(ov){return {name:val("m-name"),description:val("m-desc"),systemPrompt:val("m-sys"),overrides:ov||{}};}
 function dl(text,name,type){var b=new Blob([text],{type:type||"text/plain"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);}
-function generate(){
+function generate(ov){
   var input=gather();
   if(!input.description.trim()&&!input.systemPrompt.trim()){$("status").textContent="Give Astrid a description or a system prompt first — either one works.";return;}
-  current=LLMStudio.design(input);
+  current=LLMStudio.design(gather(ov));
   var d=current.input;
+  function opts(map,sel){return Object.keys(map).map(function(k){return "<option value=\""+k+"\""+(k===sel?" selected":"")+">"+esc(map[k].name)+"</option>";}).join("");}
   $("summary").innerHTML="<p><span class=\"pill\">"+esc(d.name)+"</span> <span class=\"pill grey\">"+esc(LLMStudio.USE_CASES[d.useCase].name)+"</span> <span class=\"pill grey\">"+esc(LLMStudio.SIZES[d.size].name)+"</span></p>"+
+    "<h3>Astrid figured out</h3>"+current.inferences.map(function(f){return "<div class=\"card\" style=\"margin:8px 0;padding:14px\"><strong>"+esc(f.label)+": "+esc(f.valueLabel)+"</strong> <span class=\"pill grey\">"+esc(f.confidence)+" confidence</span><p class=\"muted small\">"+esc(f.reasoning)+(f.evidence&&f.evidence.length?"<br>Evidence from your input: \""+esc(f.evidence.join("\" · \""))+"\"":"")+"</p></div>";}).join("")+
+    "<details style=\"margin:14px 0\"><summary><strong>Advanced overrides</strong> — only if Astrid got it wrong</summary><div class=\"grid grid2\">"+
+    "<div><label>Use case</label><select id=\"ov-use\">"+opts(LLMStudio.USE_CASES,d.useCase)+"</select></div>"+
+    "<div><label>Target size</label><select id=\"ov-size\">"+opts(LLMStudio.SIZES,d.size)+"</select></div>"+
+    "<div><label>Compute route</label><select id=\"ov-compute\">"+opts(LLMStudio.COMPUTE,d.compute)+"</select></div>"+
+    "<div><label>License</label><select id=\"ov-license\">"+opts(LLMStudio.LICENSES,d.license)+"</select></div></div>"+
+    "<div class=\"cta-row\"><button class=\"btn secondary\" id=\"apply-ov\" type=\"button\">Apply overrides &amp; redesign</button></div></details>"+
     "<h3>Route ladder</h3><ol>"+current.routeLadder.map(function(r){return "<li><strong>"+esc(r.route)+"</strong> — "+esc(r.why)+"</li>";}).join("")+"</ol>"+
     "<h3>Kill criteria</h3><ul>"+current.evalPlan.kill_criteria.map(function(k){return "<li>"+esc(k)+"</li>";}).join("")+"</ul>"+
     "<h3>Distilled system prompt</h3><div class=\"out\">"+esc(current.distilledSystemPrompt)+"</div>";
+  $("apply-ov").onclick=function(){generate({useCase:val("ov-use"),size:val("ov-size"),compute:val("ov-compute"),license:val("ov-license")});};
   $("pack").textContent=current.markdown;
   $("output").classList.remove("hidden");
   $("import-astrid").disabled=false;
   $("status").textContent="Design ready. Download the pack, run the notebook BYO, or import into Astrid.";
   $("output").scrollIntoView({behavior:"smooth",block:"start"});
 }
-$("generate").onclick=generate;
-$("example").onclick=function(){var e=LLMStudio.EXAMPLE;$("m-name").value=e.name;$("m-desc").value=e.description;$("m-sys").value=e.systemPrompt;$("m-use").value=e.useCase;$("m-size").value=e.size;$("m-compute").value=e.compute;$("m-license").value=e.license;$("m-data").value=e.dataSources;$("m-must").value=e.must;$("m-mustnot").value=e.mustNot;generate();};
+$("generate").onclick=function(){generate();};
+$("example").onclick=function(){var e=LLMStudio.EXAMPLE;$("m-name").value=e.name;$("m-desc").value=e.description;$("m-sys").value=e.systemPrompt;generate();};
 $("dl-pack").onclick=function(){if(current)dl(current.markdown,current.input.slug+"-design-pack.md","text/markdown");};
 $("copy-pack").onclick=function(){if(!current)return;if(navigator.clipboard)navigator.clipboard.writeText(current.markdown).then(function(){$("status").textContent="Design pack copied.";});};
 $("dl-config").onclick=function(){if(current)dl(JSON.stringify(current.config,null,2),current.input.slug+"-config.json","application/json");};
