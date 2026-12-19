@@ -42,8 +42,8 @@
 <h2>Optional: teacher model (BYO key)</h2>
 <p class="muted">Higher-quality rows from a teacher model you pay for. Your key is used only in requests from your browser to the endpoint you set, stored only on this device if you tick remember, never sent to Arch1tech. <strong>Cost warning:</strong> batches bill to your provider account — start with 100 rows. Check the provider's terms for training-data rights before commercial use.</p>
 <div class="grid grid2">
-<div><label for="t-endpoint">OpenAI-compatible endpoint</label><input id="t-endpoint" type="text" value="https://api.groq.com/openai/v1/chat/completions"></div>
-<div><label for="t-model">Teacher model</label><input id="t-model" type="text" value="llama-3.3-70b-versatile"></div>
+<div><label for="t-endpoint">Your OpenAI-compatible endpoint</label><input id="t-endpoint" type="text" placeholder="https://your-provider.example/v1/chat/completions"></div>
+<div><label for="t-model">Teacher model (as your endpoint names it)</label><input id="t-model" type="text" placeholder="model name from your provider"></div>
 </div>
 <label for="t-key">API key (BYO)</label>
 <input id="t-key" type="password" autocomplete="off" placeholder="Your key — browser-only">
@@ -94,7 +94,7 @@
 </main>
 <footer><div class="wrap footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><div><strong>Arch1tech 2.0</strong> by Or4cl3 AI Solutions<br><span class="small">The prompt is the product. · <a href="lab.html">Lab</a> · <a href="llm-studio.html">LLM Studio</a> · <a href="vibecodeai.html">VibeCodeAI</a> · <a href="astrid.html">Astrid</a> · <a href="docs.html">Docs</a></span></div></div></footer>
 <script src="assets/lab.js"></script>
-<script src="assets/llm-studio.js"></script>
+<script src="assets/subject.js"></script><script src="assets/llm-studio.js"></script>
 <script src="assets/llm-package.js"></script>
 <script src="assets/dataset-generator.js"></script>
 <script>
