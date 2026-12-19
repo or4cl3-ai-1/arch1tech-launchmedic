@@ -150,7 +150,7 @@
     });
     if(!out.overview){var pre=sections.filter(function(s){return !s.heading;})[0];if(pre)out.overview=paras(pre.lines).join(" ");}
     if(!out.overview){var any=sections.filter(function(s){return paras(s.lines).length;})[0];if(any)out.overview=paras(any.lines)[0]||"";}
-    var INTEG=["Stripe","Supabase","Firebase","Google Maps","Twilio","SendGrid","Resend","OpenAI","Groq","Hugging Face","GitHub","Google Calendar","Slack","Discord","Instagram","Facebook","Shopify","PayPal","Cloudinary","Mapbox","Algolia","PostHog","Sentry","REST API","GraphQL","webhooks","email notifications","push notifications","SMS","file uploads","image uploads"];
+    var INTEG=["Stripe","Supabase","Firebase","Google Maps","Twilio","SendGrid","Resend","OpenAI","model API","Hugging Face","GitHub","Google Calendar","Slack","Discord","Instagram","Facebook","Shopify","PayPal","Cloudinary","Mapbox","Algolia","PostHog","Sentry","REST API","GraphQL","webhooks","email notifications","push notifications","SMS","file uploads","image uploads"];
     INTEG.forEach(function(k){if(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(text)&&!out.integrations.some(function(x){return x.toLowerCase().indexOf(k.toLowerCase())>=0;}))out.integrations.push(k);});
     var STACK=["React","Next.js","Vue","Angular","Svelte","Tailwind","shadcn","TypeScript","Node.js","Express","Postgres","PostgreSQL","MySQL","MongoDB","SQLite","Supabase","Firebase","Vercel","Netlify","React Native","Flutter","Python","FastAPI","Django","Rails","Laravel","WordPress"];
     STACK.forEach(function(k){if(new RegExp("\\b"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(text))out.stack.push(k);});
@@ -419,7 +419,7 @@
     "sendgrid":"Transactional email with delivery logging.",
     "resend":"Transactional email: confirmations, reminders, receipts.",
     "openai":"Model calls for generation or classification, key server-side only.",
-    "groq":"Fast open-model inference for generation features, key server-side only.",
+    "model api":"Generation or classification through the user's own OpenAI-compatible endpoint and key, server-side only.",
     "hugging face":"Model and dataset hosting, inference endpoints where needed.",
     "github":"Source control, issues, and deployment triggers.",
     "google calendar":"Two-way calendar sync for scheduled items.",
@@ -448,6 +448,390 @@
     return{name:name,purpose:INTEGRATION_PURPOSE[key]||"Connect "+name+" only behind environment variables, with an honest not-connected state when keys are absent and a logged test action to verify it works."};
   }
 
+  /* ---------- subject-driven synthesis for short descriptions ----------
+     The form is built around the input's actual subject, actor and action
+     (assets/subject.js), per category — never one generic template. */
+  var ArchSubject=(typeof window!=="undefined"&&window.ArchSubject)||
+    (typeof module!=="undefined"&&typeof require==="function"?require("./subject.js"):null);
+  function subjectSpec(p,raw){
+    var subj=p.subjectPhrase,obj=p.objectNoun,Obj=p.objectTitle,actor=p.actor;
+    var ctx=p.contextPhrase||subj;
+    var B={
+    booking:function(){return{
+      pitch:p.name+" lets "+(/^[aeiou]/i.test(ctx)?"an ":"a ")+ctx+" take appointments online without double-booking: patients pick a real open slot, get confirmed, and get reminded, while staff see the whole day at a glance.",
+      problem:"Appointments for "+ctx+" are taken by phone and message thread, so slots get double-booked, reminders are manual, and no-shows waste chair time nobody can refill.",
+      journey:["Patient opens the booking page and sees real open slots for each practitioner","They pick a time, enter contact details, and confirm in under two minutes","Confirmation and a day-before reminder go out automatically","Front desk sees today's list, checks patients in, and fills cancellations from the waitlist"],
+      features:[
+        F("Live appointment availability","Slots are generated from each practitioner's working hours, breaks, and existing bookings. A taken slot disappears immediately, and two people can never confirm the same slot.","Practitioner picker, date strip, slot grid with taken slots greyed out"),
+        F("Patient booking flow","Name, contact, reason for visit, and confirmation in one short flow, with a clear cancellation policy shown before confirming. Guest booking works; an account is optional.","Short validated form, policy summary, confirmation screen with booking reference"),
+        F("Reminders and waitlist","Automatic confirmation, day-before, and same-day reminders. When a slot frees up, the first waitlisted patient is offered it with a short claim window.","Reminder settings, waitlist list, claim/expire states"),
+        F("Front-desk day view","Today's appointments per practitioner with check-in, no-show marking, and one-tap reschedule that notifies the patient.","Day timeline, check-in buttons, reschedule picker"),
+        F("Practitioner schedules","Working hours, breaks, holidays, and appointment lengths per practitioner, edited by staff without touching past bookings.","Weekly hours editor, holiday list, duration settings")],
+      screens:[S("Book an appointment","Public availability and booking for "+ctx+".","Practitioner cards, date strip, slot grid, booking form"),
+        S("My appointments","A patient's upcoming and past visits with cancel/reschedule.","Appointment cards, status badges, action buttons"),
+        S("Front desk today","The day's list for staff: check-in, no-shows, waitlist.","Timeline, check-in controls, waitlist panel"),
+        S("Schedules and settings","Practitioner hours, services, durations, reminder timing.","Hours editor, service list, reminder toggles")],
+      entities:[E("Practitioner","id, name, role, photo_url, active","Has many Schedules and Appointments"),
+        E("Service","id, name, duration_minutes, price_cents, description","Booked via Appointments"),
+        E("Appointment","id, practitioner_id, service_id, patient_name, patient_email, patient_phone, starts_at, status, notes, created_at","Belongs to one Practitioner and one Service"),
+        E("Schedule","id, practitioner_id, day_of_week, starts_at, ends_at, break_starts, break_ends","Belongs to one Practitioner; generates slots"),
+        E("WaitlistEntry","id, patient_name, patient_email, service_id, preferred_dates, status, created_at","Offered freed slots in order")],
+      auth:"Staff sign in with email and password and see only their own clinic. Patients book as guests and manage a booking through a signed magic link. Patient contact details are never public.",
+      integrations:[{name:"Email notifications",purpose:"Booking confirmations, reminders, and waitlist offers, logged once sent."},
+        {name:"SMS reminders",purpose:"Optional text reminders for patients who do not read email; provider key in environment variables, honest not-connected state when absent."},
+        {name:"Google Calendar",purpose:"Optional two-way sync so practitioner calendars and the booking page never disagree."}],
+      design:"Calm, clinical, trustworthy: white surfaces, one reassuring accent, slot states (open, taken, selected) impossible to confuse, large tap targets for older patients.",
+      constraints:["Double-booking must be impossible at the database level, not just hidden in the UI.","Patient personal data is visible only to signed-in staff of this clinic."],
+      nonGoals:["No medical records, diagnosis, or treatment notes in v1 — this is scheduling only.","No insurance billing in v1."]};},
+    finance:function(){return{
+      pitch:p.name+" watches "+subj+" markets around the clock, explains every signal in plain language, and alerts traders before a move matters — paper trading first, real money only behind explicit confirmation.",
+      problem:"Signals arrive as hype in chat groups with no reasoning, no track record, and no risk limits, so traders either chase pumps or miss moves they would have taken with evidence.",
+      journey:["Trader builds a watchlist of pairs and sets alert rules with risk limits","The dashboard shows live prices, signal strength, and why each signal fired","An alert lands when a rule triggers, with the reasoning attached","Trades run in paper mode until the track record earns real-money confirmation"],
+      features:[
+        F("Watchlist and live prices","Track chosen pairs with live price, 24h change, and sparkline history, refreshed from a real price feed — never simulated numbers presented as live.","Watchlist table, price cells with stale-data indicator, add-pair search"),
+        F("Signal rules with reasoning","Rules combine price moves, volume, and indicators the trader chooses. Every signal shows which conditions fired and the values behind them.","Rule builder, signal cards with condition checklist"),
+        F("Price alerts","Threshold and percentage-move alerts delivered in-app and by email, with cooldowns so one volatile hour does not spam fifty alerts.","Alert form, alert history, cooldown setting"),
+        F("Paper trading and track record","Signals execute against a paper portfolio first. Win rate, drawdown, and per-rule performance are computed from recorded paper trades, labelled as simulated.","Paper portfolio view, performance table, equity curve"),
+        F("Risk limits and kill switch","Position size caps, daily loss limit, and a one-tap kill switch that halts all automation instantly. Real-money execution, if ever enabled, requires per-trade confirmation.","Risk settings, kill-switch button, confirmation dialog")],
+      screens:[S("Market dashboard","Watchlist, live prices, and current signals at a glance.","Price table, signal cards, market status"),
+        S("Signals","Every fired signal with its reasoning and outcome.","Signal list, condition detail, outcome badges"),
+        S("Paper portfolio","Simulated positions, equity curve, and per-rule performance.","Positions table, chart, stats cards"),
+        S("Rules and risk","Alert rules, position caps, loss limits, kill switch.","Rule builder, risk form, kill switch")],
+      entities:[E("WatchlistItem","id, user_id, pair, exchange, added_at","Belongs to one user"),
+        E("SignalRule","id, user_id, pair, conditions_json, cooldown_minutes, active","Generates Signals"),
+        E("Signal","id, rule_id, pair, direction, strength, reasoning_json, fired_at, outcome","Belongs to one SignalRule"),
+        E("PaperTrade","id, user_id, signal_id, pair, side, quantity, entry_price, exit_price, pnl, opened_at, closed_at","Belongs to one user; optionally from one Signal"),
+        E("Alert","id, user_id, pair, condition, threshold, status, triggered_at","Belongs to one user")],
+      auth:"Email magic-link sign-in. Exchange API keys, if the user ever connects one, are stored encrypted server-side, trade-only with withdrawals disabled, and never shown back in the UI.",
+      integrations:[{name:"Price feed API",purpose:"Live market prices from a named provider behind an environment variable; stale data is labelled stale, never faked."},
+        {name:"Email notifications",purpose:"Alert delivery with cooldowns and a send log."}],
+      design:"Dark, dense, terminal-like: tabular numbers, green/red reserved strictly for direction, signal strength readable in one glance, no casino confetti.",
+      constraints:["Paper trading is the default; no real-money order is ever placed without explicit per-trade confirmation.","Every performance number is computed from recorded trades and labelled simulated where it is simulated.","Signals are information, not financial advice, and the UI says so."],
+      nonGoals:["No custody of funds and no withdrawal capability, ever.","No guaranteed-return language anywhere in the product."]};},
+    generate:function(){return{
+      pitch:p.name+" turns a few choices — hero, setting, mood, length — into a finished "+obj+" in the right voice, with "+(p.withPhrase||"matching artwork")+" and a library families return to.",
+      problem:"Bedtime and story time run on the same three books and a tired adult's improvisation, while generic AI chat produces stories that are the wrong length, wrong age, or quietly inappropriate.",
+      journey:["Parent picks hero, setting, mood, and reading length in under a minute","Astrid drafts the "+obj+" in the chosen voice, page by page","Each page pairs text with an illustration prompt or image","The finished piece saves to the family library for re-reading and sharing"],
+      features:[
+        F("Story builder choices","Hero name and traits, setting, mood, lesson or theme, reading length, and age band — chosen with big friendly controls, not a blank prompt box.","Choice cards, age-band selector, length slider"),
+        F("Age-appropriate generation","Vocabulary, sentence length, and themes are constrained by the selected age band. Content rules block scary, violent, or mature material for young bands, and every output is checked before display.","Generation progress, page-by-page reader, regenerate-page action"),
+        F("Illustrations per page","Each page gets a consistent-character illustration prompt and, where an image provider is connected, a generated image. Without a provider, pages show a labelled placeholder, never stock art passed off as generated.","Page artwork area, style picker, placeholder state"),
+        F("Family library","Every finished "+obj+" saved with its choices, searchable by hero and theme, re-readable offline once loaded.","Library grid, search, favourite toggle"),
+        F("Read-aloud mode","Large type, one page at a time, optional device text-to-speech with page highlighting for early readers.","Reader view, play/pause, font-size control")],
+      screens:[S("Create","Pick hero, setting, mood, age band, and length.","Choice cards, sliders, create button"),
+        S("Reader","Page-by-page story with artwork and read-aloud.","Page view, artwork, navigation, TTS controls"),
+        S("Library","Saved stories for re-reading.","Story grid, search, favourites"),
+        S("Settings","Age bands, content rules, image provider connection.","Toggles, provider status")],
+      entities:[E("Story","id, owner_id, title, hero_name, setting, mood, age_band, length_minutes, status, created_at","Has many StoryPages"),
+        E("StoryPage","id, story_id, page_number, text, illustration_prompt, image_url","Belongs to one Story"),
+        E("Character","id, owner_id, name, traits, appearance_notes","Reusable across Stories"),
+        E("ReadingSession","id, story_id, reader_name, started_at, finished_at","Belongs to one Story")],
+      auth:"Parent accounts with email magic-link sign-in. Children never create accounts or enter personal data; stories belong to the parent's library.",
+      integrations:[{name:"Model API",purpose:"Story generation through the user's own OpenAI-compatible endpoint and key, server-side only; honest not-connected state when absent."},
+        {name:"Image generation API",purpose:"Optional per-page illustrations behind an environment variable; labelled placeholders when not connected."}],
+      design:"Warm and playful without being childish for the adult holding the phone: rounded shapes, generous type, one storybook accent palette, artwork given real space.",
+      constraints:["Age-band content rules are enforced before display, not left to the model.","No personal data is collected from children.","Generated text is labelled as AI-generated in the library."],
+      nonGoals:["No social feed, comments, or public sharing of children's content in v1.","No imitation of living authors' styles."]};},
+    review:function(){return{
+      pitch:p.name+" reads a "+obj+" the way a careful lawyer's assistant would: every risky clause flagged with its severity, why it matters, and the exact words that triggered the flag.",
+      problem:"Contracts arrive as long PDFs written by the other side. The clauses that cost money — auto-renewal, liability, IP assignment, termination — hide on page nine, and a full legal review is slow and expensive for routine agreements.",
+      journey:["User uploads or pastes the "+obj+" and names their side of the deal","Clauses are extracted and classified by type","Risky clauses are flagged with severity, explanation, and suggested pushback","A shareable report summarises exposure before signature"],
+      features:[
+        F("Document intake","Upload PDF or paste text. The document is split into clauses with headings preserved, and the user sees exactly what was extracted before analysis runs.","Upload area, paste box, clause list preview"),
+        F("Clause classification","Each clause is typed — payment, term, termination, liability, IP, confidentiality, governing law, and more — so nothing hides inside a wall of text.","Clause cards with type tags, filter by type"),
+        F("Risk flags with reasoning","Flags cite the exact clause text, explain the exposure in plain language, rate severity, and suggest a concrete counter-position. No flag without quoted evidence.","Flag list, severity badges, quoted text, suggestion field"),
+        F("Exposure report","A one-page summary: top risks, unusual terms versus market norms, missing protections, and a sign / negotiate / walk-away recommendation framed as information, not legal advice.","Summary header, risk table, export button"),
+        F("Comparison across versions","Upload a revised draft and see which flags were resolved, which remain, and what new language appeared.","Version picker, diff view, resolved/remaining lists")],
+      screens:[S("Review intake","Upload or paste the document and set context.","Upload, paste area, side-of-deal selector"),
+        S("Clause review","Every clause classified, flags inline.","Clause cards, type filters, severity badges"),
+        S("Exposure report","The decision summary, exportable.","Risk summary, table, export actions"),
+        S("History","Past reviews and version comparisons.","Review list, compare action")],
+      entities:[E("Document","id, owner_id, title, counterparty, side, source_type, status, created_at","Has many Clauses"),
+        E("Clause","id, document_id, heading, text, clause_type, position","Belongs to one Document; has many RiskFlags"),
+        E("RiskFlag","id, clause_id, severity, category, explanation, quoted_text, suggestion, status","Belongs to one Clause"),
+        E("Review","id, document_id, summary, recommendation, created_at","Belongs to one Document")],
+      auth:"Email magic-link sign-in. Documents are private to the owner, encrypted at rest, deletable permanently in one action, and never used to train models.",
+      integrations:[{name:"Document storage",purpose:"Encrypted file storage outside the database, with signed expiring links only."},
+        {name:"Model API",purpose:"Clause classification and explanation through the user's own OpenAI-compatible endpoint and key, server-side only."}],
+      design:"Sober and document-first: paper-like surfaces, serif for clause text, severity colours used sparingly and consistently, nothing playful near a signature decision.",
+      constraints:["Output is information and issue-spotting, never legal advice, and every report says so.","Every flag quotes the exact clause text it is based on.","Uploaded documents are never used for training and can be permanently deleted."],
+      nonGoals:["No e-signature in v1.","No jurisdiction-specific legal conclusions in v1."]};},
+    recipe:function(){return{
+      pitch:p.name+" looks at what is already in the kitchen and answers the only question that matters at 6pm: what can we actually cook tonight, with steps matched to the time and energy available.",
+      problem:"Recipes assume a stocked pantry and a shopping trip. Ingredients at home go unused and expire, while dinner decisions stall on searching sites written for someone else's kitchen.",
+      journey:["Cook ticks off ingredients on hand, or snaps the fridge list","Matching meals appear ranked by missing ingredients and cooking time","Pick one: steps, substitutions, and a shopping list for the gaps","Cooked meals save to history so favourites and repeats are one tap away"],
+      features:[
+        F("Pantry inventory","Maintain a quick list of ingredients on hand with rough quantities and expiry hints, editable in seconds from a phone in the kitchen.","Ingredient chips, add/search field, expiry badges"),
+        F("Meal matching","Rank recipes by how much of the pantry they use, what is missing, total time, and dietary filters. Missing items are explicit, never hidden.","Ranked meal cards, missing-ingredient labels, time and diet filters"),
+        F("Substitutions","Every ingredient offers sensible swaps from what is on hand, with quantity adjustments, so one missing item never kills dinner.","Substitution list per ingredient, swap action"),
+        F("Cook mode","Step-by-step instructions with timers, large type, and screen-awake behaviour for floury hands.","Step view, timer chips, next/previous controls"),
+        F("Shopping list and history","Gaps become a shopping list; cooked meals log to history with ratings so the matcher learns household taste.","Shopping checklist, history list, rating stars")],
+      screens:[S("Tonight","Meals you can cook from the current pantry.","Ranked meal cards, filters"),
+        S("Pantry","Ingredients on hand and expiry warnings.","Ingredient list, add form, expiry badges"),
+        S("Recipe detail","Ingredients, substitutions, and steps.","Ingredient table, substitution actions, start-cooking button"),
+        S("Shopping and history","Gap list plus cooked-meal history.","Checklist, history cards")],
+      entities:[E("PantryItem","id, owner_id, ingredient, quantity, unit, expires_on","Belongs to one owner"),
+        E("Recipe","id, title, description, minutes, servings, diet_tags, source","Has many RecipeIngredients and Steps"),
+        E("RecipeIngredient","id, recipe_id, ingredient, quantity, unit, optional","Belongs to one Recipe"),
+        E("CookLog","id, owner_id, recipe_id, cooked_at, rating, notes","Belongs to one owner and one Recipe"),
+        E("ShoppingItem","id, owner_id, ingredient, quantity, checked, created_at","Belongs to one owner")],
+      auth:"Email magic-link sign-in; pantry and history are private. Household sharing is a later, explicit invite, never a public link.",
+      integrations:[{name:"Email notifications",purpose:"Optional weekly use-it-up digest of expiring ingredients."}],
+      design:"Warm, appetising, kitchen-proof: big type, high contrast in bright light, photography where it is real, timers impossible to miss.",
+      constraints:["Allergy and dietary filters are hard exclusions, never softened by ranking.","Nutrition figures, if shown, are labelled estimates with their source."],
+      nonGoals:["No grocery ordering or delivery integration in v1.","No social feed or public recipe publishing in v1."]};},
+    fitness:function(){return{
+      pitch:p.name+" builds "+(p.withPhrase||"workout plans")+" around the equipment, time, and body in front of it, then adjusts next week from what was actually completed.",
+      problem:"Generic plans ignore injuries, equipment, and missed days, so people either get hurt, get bored, or quit when week three assumes a life they do not have.",
+      journey:["Athlete sets goal, equipment, days per week, and any limitations","A weekly plan appears with sessions matched to available time","Each session logs sets, reps, and effort in seconds between exercises","Next week adapts: progression where earned, deload where life happened"],
+      features:[
+        F("Plan builder","Goal, experience, equipment, session length, and limitations produce a weekly plan with named sessions and exercise substitutions for missing kit.","Intake form, week view, substitution actions"),
+        F("Session logging","Sets, reps, load, and perceived effort logged with last time's numbers beside each exercise and a rest timer built in.","Exercise rows, set inputs, rest timer"),
+        F("Adaptive progression","Completed work drives next week's loads and volume; missed or brutal sessions trigger sensible reductions instead of punishment.","Progression notes, adjusted targets, deload banner"),
+        F("Progress and streaks","Volume, top sets, bodyweight trend, and consistency streaks computed from logged sessions only.","Charts, record badges, streak counter"),
+        F("Coach view","A coach can programme for clients, see adherence, and comment on sessions, with client data visible only to their coach.","Client list, adherence table, comments")],
+      screens:[S("Today","The session due now, ready to log.","Session card, set rows, timer"),
+        S("Plan","The week and how it adapts.","Week grid, session detail, substitution actions"),
+        S("Progress","Trends, records, and streaks.","Charts, badges"),
+        S("Coach","Clients, adherence, and programming.","Client table, plan editor")],
+      entities:[E("Athlete","id, user_id, goal, experience, equipment_json, limitations, coach_id","Has many Plans and Sessions"),
+        E("Plan","id, athlete_id, week_start, status, notes","Has many PlannedSessions"),
+        E("Session","id, athlete_id, plan_id, date, status, effort, notes","Has many ExerciseLogs"),
+        E("ExerciseLog","id, session_id, exercise_name, sets_json, top_weight","Belongs to one Session"),
+        E("Coach","id, user_id, name, specialties","Programmes for Athletes")],
+      auth:"Email magic-link sign-in. Athletes see only their own data; coaches see only clients who accepted their invite. Health notes are private and deletable.",
+      integrations:[{name:"Email notifications",purpose:"Session reminders and weekly plan summaries, with per-user opt-out."}],
+      design:"Bold numbers, dark surfaces, one energetic accent, controls usable with sweaty hands and a phone on the gym floor.",
+      constraints:["Plans respect stated limitations and never prescribe through pain; medical red flags route to a professional.","Progress claims come only from logged data."],
+      nonGoals:["No medical diagnosis or rehabilitation prescription in v1.","No public leaderboards in v1."]};},
+    habit:function(){return{
+      pitch:p.name+" makes the "+subj+" streak impossible to ignore: one honest check-in a day, triggers logged when they hit, and money saved counted in real numbers.",
+      problem:"Willpower fails in private. Without a visible streak, a plan for trigger moments, and proof of progress, one bad evening quietly becomes starting over.",
+      journey:["Set the quit date, daily cost, and personal reasons in two minutes","Each day: one check-in, cravings logged with their trigger","Streak, money saved, and health milestones update from real check-ins","A slip is recorded honestly and the plan adjusts instead of resetting to shame"],
+      features:[
+        F("Daily check-in and streak","One tap confirms a clean day; the streak, longest streak, and total clean days compute from check-ins, never edited silently.","Check-in button, streak counter, calendar heatmap"),
+        F("Craving log","Log a craving with trigger, intensity, and what helped, building a personal map of danger moments.","Quick-log form, trigger tags, intensity slider"),
+        F("Money and milestones","Money saved from the user's own daily cost; health milestones labelled with their source, never invented timelines.","Savings counter, milestone timeline"),
+        F("Slip recovery plan","A slip records what happened and surfaces the user's own reasons and next-step plan. The streak restarts; total progress does not vanish.","Slip form, reasons card, restart plan"),
+        F("Support nudges","Scheduled reminders at the user's hardest times of day, written in their own words where possible.","Reminder schedule, message editor")],
+      screens:[S("Today","Streak, check-in, and craving quick-log.","Streak hero, check-in button, craving button"),
+        S("Triggers","When cravings hit and what helped.","Trigger chart, craving history"),
+        S("Progress","Money saved, milestones, calendar.","Counters, heatmap, milestone list"),
+        S("Plan","Reasons, reminders, and slip recovery.","Reasons editor, reminder settings")],
+      entities:[E("QuitPlan","id, user_id, quit_date, daily_cost_cents, reasons_json, created_at","Belongs to one user"),
+        E("CheckIn","id, user_id, date, clean, note","Belongs to one user"),
+        E("Craving","id, user_id, trigger, intensity, helped, created_at","Belongs to one user"),
+        E("Slip","id, user_id, happened_at, trigger, lesson","Belongs to one user")],
+      auth:"Email magic-link sign-in; every record is private. Nothing about the habit is ever shared without an explicit action.",
+      integrations:[{name:"Push notifications",purpose:"Hard-time-of-day nudges with per-user opt-out and quiet hours."}],
+      design:"Calm and non-judgmental: streak as hero number, warm accent, no red shame states, readable at the exact moment willpower is low.",
+      constraints:["Health milestone claims cite their source or are not shown.","A slip never deletes history or total progress."],
+      nonGoals:["No medical advice or cessation medication guidance in v1.","No social comparison or public streaks in v1."]};},
+    invoice:function(){return{
+      pitch:p.name+" lets "+actor.toLowerCase()+" send a professional invoice from the job site in under a minute, then chases late payment automatically until the money lands.",
+      problem:"Invoices get written at night from memory, sent late, and chased awkwardly by text. Cash flow suffers not from lack of work but from paperwork nobody has time for.",
+      journey:["Finish the job, open the app, pick the client","Line items, photos of the work, and terms in under a minute","Invoice sends by email and text with a pay-online link","Automatic reminders escalate politely until it is paid"],
+      features:[
+        F("One-minute invoice builder","Client picker, line items with saved rates, tax handling, photos of completed work, and terms — designed for one hand on a phone.","Client search, line-item rows, photo attach, send button"),
+        F("Pay-online link","Every invoice carries a card payment link; payment status updates the ledger automatically via webhook.","Payment link, status badges, webhook log"),
+        F("Automatic late reminders","A polite escalation ladder — due soon, due, overdue — sent automatically and logged, so chasing never feels personal.","Reminder schedule, send log, template preview"),
+        F("Client and job history","Every client with their jobs, invoices, balances, and notes, searchable from the van.","Client list, balance badges, job timeline"),
+        F("Money dashboard","Outstanding, overdue, and paid-this-month totals computed from real invoices, exportable for the accountant.","Totals cards, overdue list, export button")],
+      screens:[S("Invoices","Outstanding, overdue, and paid at a glance.","Status tabs, invoice rows, totals"),
+        S("New invoice","Build and send in under a minute.","Client picker, line items, send action"),
+        S("Clients","History and balances per client.","Client cards, job timeline"),
+        S("Money","Cash-flow totals and export.","Summary cards, export actions")],
+      entities:[E("Client","id, owner_id, name, email, phone, address, notes","Has many Invoices"),
+        E("Invoice","id, owner_id, client_id, number, status, total_cents, tax_cents, due_at, sent_at, paid_at","Belongs to one Client; has many LineItems"),
+        E("LineItem","id, invoice_id, description, quantity, unit_price_cents","Belongs to one Invoice"),
+        E("Reminder","id, invoice_id, stage, sent_at, channel","Belongs to one Invoice")],
+      auth:"Email magic-link sign-in; invoices and client data are private to the business. Clients see only their own invoice through a signed link.",
+      integrations:[{name:"Stripe",purpose:"Card payment links and payment webhooks; test mode first, keys in environment variables."},
+        {name:"Email notifications",purpose:"Invoice delivery and the reminder ladder, logged once sent."},
+        {name:"SMS",purpose:"Optional text delivery for clients who ignore email."}],
+      design:"Ledger-clear and job-site proof: huge totals, status colours for due and overdue, every action reachable one-handed in bright light.",
+      constraints:["Invoice numbers are sequential and never reused, even after deletion.","Totals are computed from line items server-side, never typed by hand."],
+      nonGoals:["No full accounting, payroll, or tax filing in v1.","No client portal accounts in v1 — signed links only."]};},
+    learn:function(){return{
+      pitch:p.name+" turns "+subj+" into short daily sessions that adapt to what the learner actually remembers, so progress compounds instead of resetting every Monday.",
+      problem:"Courses front-load motivation and back-load forgetting. Without spaced repetition and honest level checks, learners feel busy while retaining almost nothing.",
+      journey:["Placement check sets the starting level in five minutes","A daily session mixes new material with due reviews","Mistakes schedule their own re-tests at growing intervals","Streaks and mastery bars show real retention, not time spent"],
+      features:[
+        F("Placement and level path","A short diagnostic places the learner, and the path unlocks by demonstrated mastery, not by calendar.","Diagnostic flow, level map, mastery gates"),
+        F("Daily adaptive session","New items, due reviews, and weak spots combined into one session sized to the minutes available.","Session player, progress bar, answer feedback"),
+        F("Spaced repetition","Every item carries a review schedule that stretches with correct recall and shrinks after mistakes.","Review queue, due counts, retention stats"),
+        F("Mistake notebook","Errors collect with explanations and reappear until answered correctly twice in a row.","Mistake list, explanation cards"),
+        F("Streaks and mastery","Consistency streaks and per-topic mastery computed from answers, never from minutes logged.","Streak counter, topic bars")],
+      screens:[S("Today","The daily session and due reviews.","Session card, due count, streak"),
+        S("Path","Levels and topics with mastery state.","Level map, topic cards"),
+        S("Mistakes","Errors to fix with explanations.","Mistake list, retry actions"),
+        S("Progress","Retention and consistency over time.","Charts, mastery bars")],
+      entities:[E("Learner","id, user_id, level, daily_minutes, streak, created_at","Has many Attempts"),
+        E("Item","id, topic, prompt, answer, explanation, difficulty","Reviewed via ReviewSchedules"),
+        E("Attempt","id, learner_id, item_id, correct, answered_at, response_ms","Belongs to one Learner and one Item"),
+        E("ReviewSchedule","id, learner_id, item_id, due_at, interval_days, ease","Belongs to one Learner and one Item")],
+      auth:"Email magic-link sign-in; learning data is private. No public ranking of learners in v1.",
+      integrations:[{name:"Push notifications",purpose:"Daily session nudges at the learner's chosen time, with opt-out."}],
+      design:"Focused and encouraging: one question at a time, instant kind feedback, progress visible without gamification clutter.",
+      constraints:["Mastery is computed from answers, never from time spent.","Placement can be retaken; level is never locked by a bad day."],
+      nonGoals:["No live human tutoring marketplace in v1.","No certificates or accredited claims in v1."]};},
+    marketplace:function(){return{
+      pitch:p.name+" is a focused shopfront for "+subj+": makers list in minutes, buyers check out in one flow, and every order stays trackable from payment to doorstep.",
+      problem:"Selling "+subj+" means either a giant platform's fees and rules, or orders scattered across messages with payments chased by hand.",
+      journey:["Maker photographs a piece, sets price and stock, and lists it in minutes","Buyer finds it through search and category browsing","Checkout, payment, and confirmation happen in one flow","Maker ships, buyer tracks, both see the same order status"],
+      features:[
+        F("Listings with stock control","Photos, story, price, variants, and stock per listing. Sold-out pieces stop selling automatically and can take a waitlist.","Listing form, photo upload, stock field"),
+        F("Browse and search","Category browsing and search with honest result counts, price filters, and maker pages that tell the story behind the work.","Search bar, filter rail, product grid, maker header"),
+        F("Checkout and orders","One-flow card checkout, order confirmation, and a status timeline both sides can see.","Cart, checkout form, order timeline"),
+        F("Maker workspace","Listings, orders to fulfil, shipping labels info, and payout status in one place.","Orders table, fulfilment actions, payout summary")],
+      screens:[S("Browse","Discover "+subj+" by category and search.","Search, filters, product grid"),
+        S("Listing detail","The piece, its story, stock, and buy action.","Gallery, price, stock, maker card"),
+        S("Checkout","Pay and confirm in one flow.","Form, payment element, confirmation"),
+        S("Maker workspace","Run the shop.","Listings, orders, payouts")],
+      entities:[E("Maker","id, user_id, shop_name, story, payout_status","Owns Listings"),
+        E("Listing","id, maker_id, title, description, price_cents, stock, photo_urls, status","Belongs to one Maker"),
+        E("Order","id, buyer_email, total_cents, status, payment_id, created_at","Has many OrderItems"),
+        E("OrderItem","id, order_id, listing_id, quantity, unit_price_cents","Belongs to one Order and one Listing")],
+      auth:"Makers sign in with email and password. Buyers check out as guests; an account adds order history. Maker payout details never touch the app database.",
+      integrations:[{name:"Stripe",purpose:"Checkout, refunds, and maker payouts; test mode first, keys in environment variables."},
+        {name:"Email notifications",purpose:"Order confirmations and shipping updates, logged once sent."}],
+      design:"Product-first and warm: generous photography, prices and stock impossible to miss, maker stories given real space.",
+      constraints:["Stock decrements atomically at purchase; overselling is impossible.","Fees shown to makers before listing, never surprise-deducted."],
+      nonGoals:["No auctions or bidding in v1.","No international shipping calculation in v1."]};},
+    support:function(){return{
+      pitch:p.name+" answers "+subj+" questions from the real policy documents, cites the section it used, and hands off to a human the moment a question leaves its lane.",
+      problem:"Support queues drown in repeat questions while customers wait hours for answers that already exist in the help centre — and generic chatbots invent policy when they cannot find it.",
+      journey:["Customer asks in plain words, any hour","The answer comes from policy documents with the section cited","Anything involving safety, large refunds, or legal threats escalates to a human with full context","Unanswered questions become a report that improves the docs"],
+      features:[
+        F("Policy-grounded answers","Answers are retrieved from the operator's own policy and help documents, with citations. When the documents do not cover a question, it says so instead of inventing.","Chat interface, citation links, confidence indicator"),
+        F("Escalation rules","Safety incidents, chargebacks over a set threshold, and legal threats route to a human immediately, with the conversation attached.","Escalation banner, handoff form, queue view"),
+        F("Operator console","Review conversations, correct answers, and see which questions had no policy coverage.","Conversation list, correction editor, gap report"),
+        F("Tone and guardrails","Warm, concise voice set by the operator; never shares another customer's data, never invents prices or refund amounts.","Voice settings, guardrail toggles, test console")],
+      screens:[S("Customer chat","Ask and get a cited answer or a human.","Chat thread, citations, handoff button"),
+        S("Operator console","Conversations, escalations, and gaps.","Queue, conversation detail, gap report"),
+        S("Documents","Policy sources the answers draw from.","Document list, upload, coverage stats"),
+        S("Settings","Voice, thresholds, and escalation rules.","Settings form, test console")],
+      entities:[E("Conversation","id, customer_email, status, escalated_reason, created_at","Has many Messages"),
+        E("Message","id, conversation_id, role, text, citations_json, created_at","Belongs to one Conversation"),
+        E("PolicyDocument","id, title, source_url, version, updated_at","Grounds answers"),
+        E("Escalation","id, conversation_id, reason, assigned_to, status, created_at","Belongs to one Conversation")],
+      auth:"Customers chat as guests or signed-in users; operators sign in with email and password. Conversation data is private and deletable.",
+      integrations:[{name:"Model API",purpose:"Answer generation through the operator's own OpenAI-compatible endpoint and key, server-side only, grounded in retrieved policy text."},
+        {name:"Email notifications",purpose:"Escalation alerts to the human queue."}],
+      design:"Calm and trustworthy: chat that feels like a person who read the policy, citations one tap away, handoff never hidden.",
+      constraints:["No answer without a retrieved source or an explicit I-don't-know.","Escalation categories bypass the model entirely."],
+      nonGoals:["No outbound marketing messages in v1.","No voice phone support in v1."]};},
+    coding:function(){return{
+      pitch:p.name+" pairs with developers inside the repo: it reads the code, proposes diffs with reasoning, and runs the tests before asking anyone to merge.",
+      problem:"AI coding help that cannot see the repo produces plausible code that breaks conventions, misses edge cases, and costs more review time than it saves.",
+      journey:["Developer describes the task and points at the repo","The agent reads relevant files and proposes a plan before editing","Diffs arrive with reasoning and test results attached","Developer approves, edits, or rejects each change — nothing merges itself"],
+      features:[
+        F("Repo-aware planning","Reads project structure, conventions, and relevant files, then states a plan with files it will touch before writing code.","Plan view, file list, approve/edit actions"),
+        F("Diff proposals with reasoning","Each change is a reviewable diff explaining why, referencing existing patterns in the codebase.","Diff viewer, reasoning panel, accept/reject per hunk"),
+        F("Test and build verification","Runs the project's own tests and build after changes; failures are reported with output, never hidden.","Test run panel, pass/fail summary, logs"),
+        F("Secrets and safety guardrails","Never writes secrets into code, never runs destructive commands without confirmation, and flags risky changes explicitly.","Guardrail log, confirmation dialogs")],
+      screens:[S("Task","Describe the job and review the plan.","Task form, plan view"),
+        S("Diff review","Changes with reasoning and test results.","Diff viewer, test panel"),
+        S("History","Past tasks and their outcomes.","Task list, status badges"),
+        S("Settings","Repo connection, model endpoint, permissions.","Settings form, connection status")],
+      entities:[E("Task","id, user_id, repo, description, status, created_at","Has many Changes"),
+        E("Change","id, task_id, file_path, diff, reasoning, status","Belongs to one Task"),
+        E("TestRun","id, task_id, command, passed, output, ran_at","Belongs to one Task")],
+      auth:"Email magic-link sign-in. Repo access uses scoped tokens the user supplies, stored encrypted, revocable in one action.",
+      integrations:[{name:"GitHub",purpose:"Repo reading, branches, and pull requests with the user's scoped token."},
+        {name:"Model API",purpose:"Reasoning through the user's own OpenAI-compatible endpoint and key, server-side only."}],
+      design:"Developer-native: monospace where code lives, diffs first-class, status and test results impossible to miss.",
+      constraints:["Nothing merges or deploys without explicit human approval.","Secrets are never written into code or logs."],
+      nonGoals:["No autonomous production deployment in v1.","No training on private repo code."]};},
+    track:function(){return{
+      pitch:p.name+" keeps "+subj+" in one shared, timestamped record, so "+actor.toLowerCase()+" always know what happened, what is due, and what was missed.",
+      problem:subj.charAt(0).toUpperCase()+subj.slice(1)+" currently live in memory and message threads, so entries get doubled, skipped, or argued about, and nobody can prove the history.",
+      journey:["Open Today and see what is due, done, and overdue for "+subj,"Log an entry in under ten seconds, prefilled from the usual pattern","Reminders fire ahead of due times; missed windows escalate visibly","History shows patterns over weeks, exportable whenever proof is needed"],
+      features:[
+        F("Quick logging for "+subj,"One-tap entry with sensible defaults, optional note, timestamp, and who logged it. Editing never rewrites history silently — changes are marked.","Quick-log button, amount/detail fields, undo toast"),
+        F("Schedule and reminders","Recurring expectations for "+subj+" with reminder lead times and overdue escalation to everyone sharing the record.","Schedule editor, reminder settings, overdue banner"),
+        F("History and trends","Filterable timeline with totals and streaks computed from real entries, so patterns are obvious early.","Timeline, date filters, trend chart"),
+        F("Sharing","Invite the people who share this responsibility; everyone sees the same record, so nothing is logged twice by accident.","Invite form, member list, attribution on entries")],
+      screens:[S("Today","Due, done, and overdue for "+subj+".","Status cards, quick-log actions"),
+        S("History","Every entry, filterable and exportable.","Timeline, filters, export button"),
+        S("Schedule","Recurring pattern and reminder timing.","Pattern editor, reminder toggles"),
+        S("Sharing and settings","Members, roles, and notification controls.","Invite form, member list")],
+      entities:[E(Obj+"Entry","id, owner_id, logged_by, recorded_at, amount, note, created_at","Belongs to one owner; attributed to who logged it"),
+        E(Obj+"Schedule","id, owner_id, time_of_day, days_of_week, target, active","Generates expected entries"),
+        E("Member","id, owner_id, email, role, notification_preferences","Shares the record"),
+        E("Reminder","id, schedule_id, due_at, sent_at, acknowledged_by, status","Fires ahead of a due entry")],
+      auth:"Email magic-link sign-in. The owner invites members; members log and view, only the owner edits schedules and membership.",
+      integrations:[{name:"Push notifications",purpose:"Due and overdue nudges with per-member opt-out."},
+        {name:"Email notifications",purpose:"Weekly summary of totals and missed entries."}],
+      design:"Calm, high-contrast, one-thumb friendly: status colours reserved for due, overdue, and done; the log action always within reach.",
+      constraints:["History is append-only; corrections are marked, never silent.","Totals compute from entries, never typed by hand."],
+      nonGoals:["No social feed or public sharing in v1.","No medical or professional advice in v1."]};},
+    chat:function(){return{
+      pitch:p.name+" is a "+subj+" with a defined personality, real memory of past conversations, and guardrails that keep it in role.",
+      problem:"Generic chat resets every session, drifts out of character, and has no memory of what mattered last time, so the relationship never builds.",
+      journey:["User opens the chat and is greeted in character, with context from last time","Conversation flows with memory of preferences and past topics","The companion checks in on open threads instead of starting cold","User controls memory: view, edit, or erase what is remembered"],
+      features:[
+        F("Persona with guardrails","A defined voice, role, and refusal boundaries that hold across sessions, editable by the owner.","Persona editor, guardrail toggles, test chat"),
+        F("Conversation memory","Preferences, facts, and open threads remembered with consent, summarised visibly, and erasable per item.","Memory list, edit/erase actions"),
+        F("Check-ins","Gentle follow-ups on open threads at times the user chooses, never spammy, always opt-out.","Check-in schedule, message preview")],
+      screens:[S("Chat","The conversation, in character, with memory.","Chat thread, memory chip"),
+        S("Memory","What is remembered, editable and erasable.","Memory list, actions"),
+        S("Persona","Voice, role, and guardrails.","Persona form, test chat")],
+      entities:[E("Conversation","id, user_id, started_at, summary","Has many Messages"),
+        E("Message","id, conversation_id, role, text, created_at","Belongs to one Conversation"),
+        E("Memory","id, user_id, fact, source, created_at","Belongs to one user; erasable")],
+      auth:"Email magic-link sign-in; conversations and memory are private and deletable.",
+      integrations:[{name:"Model API",purpose:"Conversation through the user's own OpenAI-compatible endpoint and key, server-side only."}],
+      design:"Warm and personal: generous type, calm surfaces, memory visible rather than mysterious.",
+      constraints:["Memory is consent-based, visible, and erasable.","The companion never claims to be human."],
+      nonGoals:["No therapy or medical advice in v1.","No public personas marketplace in v1."]};},
+    manage:function(){return{
+      pitch:p.name+" gives "+actor.split(",")[0].toLowerCase()+" one workspace for "+subj+": what is on hand, what is running low, and what changed, without a spreadsheet held together by hope.",
+      problem:subj.charAt(0).toUpperCase()+subj.slice(1)+" tracked in sheets and memory means stock-outs discovered too late, counts nobody trusts, and reordering by gut feel.",
+      journey:["Open the workspace and see levels, low-stock warnings, and recent changes","Adjust counts in seconds as things arrive or get used","Low-stock items collect into a reorder list automatically","History shows usage patterns so ordering gets smarter each month"],
+      features:[
+        F("Live "+subj+" levels","Every item with quantity, unit, location, and low-stock threshold, searchable and filterable in seconds.","Item table, search, low-stock badges"),
+        F("Fast adjustments","Receive, use, waste, and recount actions with reason codes, so every change is explained in history.","Adjustment form, reason picker, undo"),
+        F("Reorder list","Items below threshold collect into a reorder list with suggested quantities from usage history.","Reorder list, suggested quantities, export"),
+        F("Usage history","Consumption patterns per item over time, computed from adjustments, for smarter ordering.","History timeline, usage chart")],
+      screens:[S("Workspace","Levels and warnings at a glance.","Summary cards, low-stock list"),
+        S("Items","Search, filter, and adjust every item.","Item table, adjustment actions"),
+        S("Reorder","What to buy next, with quantities.","Reorder list, export button"),
+        S("History","Every change with its reason.","Timeline, filters")],
+      entities:[E("Item","id, owner_id, name, sku, unit, quantity, low_threshold, location","Has many Adjustments"),
+        E("Adjustment","id, item_id, change, reason, actor_id, created_at","Belongs to one Item"),
+        E("ReorderEntry","id, item_id, suggested_quantity, status, created_at","Belongs to one Item")],
+      auth:"Email magic-link sign-in; staff roles separate viewing, adjusting, and administering thresholds.",
+      integrations:[{name:"Email notifications",purpose:"Daily low-stock digest to the owner."}],
+      design:"Operational and clear: tabular numbers, warning colours reserved for low stock, usable standing in a stockroom.",
+      constraints:["Every quantity change carries a reason and an actor.","Counts never go negative without an explicit recount."],
+      nonGoals:["No point-of-sale or accounting in v1.","No supplier ordering automation in v1."]};},
+    generic:function(){return{
+      pitch:p.name+" gives "+actor.split(",")[0].toLowerCase()+" one focused place to "+(p.actionPhrase||("work with "+subj))+", replacing scattered notes and manual follow-up with a clear, phone-friendly workflow.",
+      problem:"Work on "+subj+" currently lives in memory, message threads, and spreadsheets, so steps get missed, status is invisible, and nobody can prove what happened.",
+      journey:["Arrive and immediately see the current state of "+subj+" and the next action","Create or open a "+obj+" record with validated fields","Complete the core action — "+(p.actionPhrase||"the main job")+" — with a visible confirmation","Return later to history that reflects exactly what happened"],
+      features:[
+        F(cap(p.actionVerb)+" "+subj,"The core flow for "+subj+": clear entry point, validated input, persisted result, and a confirmation the person can revisit. Nothing is a visual stub.","Primary action, validated form, result view"),
+        F(Obj+" records","Create, revise, and retire "+obj+" records with search, status, and ownership enforced on every query.","Searchable list, create/edit form, status badges"),
+        F("Status and reminders","A home view answering what needs attention now, with time-based nudges for upcoming and overdue items.","Status cards, attention list, reminder settings"),
+        F("History and export","A complete, filterable history of changes, exportable as a file the owner controls.","Timeline, filters, export button")],
+      screens:[S("Home","Status of "+subj+" at a glance and the next action.","Status cards, attention list, primary action"),
+        S(cap(subj),"Search, filter, and open every "+obj+" record.","Search, filter chips, card list"),
+        S(Obj+" detail","One "+obj+" in full, with history and actions.","Detail sections, history, edit action"),
+        S("Settings","Preferences, reminders, and account controls.","Settings form, toggles")],
+      entities:[E(Obj,"id, owner_id, title, status, due_at, notes, created_at, updated_at","Belongs to one owner; every query owner-scoped"),
+        E("Owner","id, email, display_name, created_at","Owns "+Obj+" records"),
+        E("ActivityLog","id, record_id, actor_id, action, created_at","Belongs to one "+Obj)],
+      auth:"Email magic-link sign-in. Every "+obj+" record belongs to an owner, and every query is owner-scoped server-side, so one person can never read another person's data.",
+      integrations:[{name:"Email notifications",purpose:"Confirmations and reminders triggered by real record changes, logged once sent."}],
+      design:"Calm neutral surfaces, one confident accent colour, generous spacing, large tap targets, status colours reserved for meaning.",
+      constraints:["Scope is exactly this spec: no unrelated features, no social layer, no settings sprawl."],
+      nonGoals:["Anything not listed in the feature specs is out of scope for v1."]};}};
+    var spec=(B[p.category]||B.generic)();
+    spec.name=p.name;spec.user=actor;spec.category=p.category;
+    return spec;
+  }
+
   /* ---------- the synthesis: input -> complete spec form ---------- */
   function meta(source,confidence,why){return{source:source,confidence:confidence,why:why||""};}
   function inferName(doc,raw,domain,opts){
@@ -472,11 +856,36 @@
     var raw=String(rawText||doc.rawText||"");
     if(!raw)raw=[doc.overview].concat(doc.features||[],doc.pages||[],doc.data||[]).join("\n");
     var domain=domainFor(raw+" "+(doc.overview||""));
+    var profile=ArchSubject?ArchSubject.profile(raw):null;
+    var subj=profile?subjectSpec(profile,raw):null;
+    if(domain&&domain.key==="petcare"&&profile){
+      var animal=(raw.match(/\b(ferrets?|dogs?|cats?|puppies|kittens?)\b/i)||[])[1];
+      if(animal&&!/ferret/i.test(animal)){
+        var sing=ArchSubject.singular(animal.toLowerCase());
+        var clone=JSON.parse(JSON.stringify(domain));
+        var swap=function(t){return String(t).replace(/FerretFeed/g,cap(sing)+"Feed").replace(/ferrets/g,sing+"s").replace(/Ferrets/g,cap(sing)+"s").replace(/ferret/g,sing).replace(/Ferret/g,cap(sing));};
+        clone.name=swap(clone.name);clone.user=swap(clone.user);clone.problem=swap(clone.problem);
+        clone.journey=clone.journey.map(swap);
+        clone.features=clone.features.map(function(f){return{name:swap(f.name),behaviour:swap(f.behaviour),ui:swap(f.ui),states:f.states};});
+        clone.screens=clone.screens.map(function(x){return{name:swap(x.name),purpose:swap(x.purpose),components:swap(x.components)};});
+        clone.entities=clone.entities.map(function(e){return{name:swap(e.name),fields:e.fields,relationships:swap(e.relationships)};});
+        clone.auth=swap(clone.auth);clone.design=swap(clone.design);
+        clone.pitch=function(n){return n+" keeps every "+sing+"'s meal timetable in one shared place, nudges the right caretaker before each feeding, and records what was actually served.";};
+        domain=clone;
+      }
+    }
     var decisions=[],metaMap={};
+    var shortMode=(doc.features||[]).filter(function(f){return clean(f).length>2;}).length<3;
+    var keepDomain=domain&&(domain.key==="claims"||domain.key==="petcare"||domain.key==="rental");
     function decide(field,text){decisions.push(text);metaMap[field]=meta("decision","medium",text);}
-    var nameInfo=inferName(doc,raw,domain,opts);metaMap.name=nameInfo.meta;
+    var nameInfo=inferName(doc,raw,shortMode&&!keepDomain?null:domain,opts);
+    if(shortMode&&!keepDomain&&subj&&!opts.projectName&&!/^\s*#/.test(raw)){
+      nameInfo={name:subj.name,meta:meta("decision","medium","Working name built from your subject ("+profile.subjectPhrase+"). Rename freely.")};
+    }
+    metaMap.name=nameInfo.meta;
     var name=nameInfo.name;
-    var userInfo=inferUser(doc,raw,domain);metaMap.targetUser=userInfo.meta;
+    var userInfo=(shortMode&&!keepDomain&&subj)?{value:subj.user,meta:meta("inferred","high","Read from who this subject serves: "+profile.subjectPhrase+".")}:inferUser(doc,raw,domain);
+    metaMap.targetUser=userInfo.meta;
 
     /* features: parsed -> transformed; none parsed -> domain MVP or generic core */
     var parsedFeatures=(doc.features||[]).filter(function(f){return clean(f).length>2;});
@@ -485,7 +894,8 @@
     var features=useDomainSpecs?domain.features.slice():parsedFeatures.slice(0,14).map(featureSpec);
     if(useDomainSpecs)metaMap.features=meta("inferred","high","Astrid distilled the document into the product's actual capabilities instead of copying its section bullets.");
     else if(features.length>=3)metaMap.features=meta("input","high","Every capability in the input, rewritten as a buildable spec with behaviour, UI, and states.");
-    else if(domain){features=domain.features.slice();metaMap.features=meta("inferred","high","The description named the concept, not the feature set, so Astrid designed the smallest complete MVP for it.");}
+    else if(keepDomain){features=domain.features.slice();metaMap.features=meta("inferred","high","The description named the concept, not the feature set, so Astrid designed the smallest complete MVP for it.");}
+    else if(subj){features=subj.features.slice();metaMap.features=meta("inferred","high","Designed around your subject — "+profile.subjectPhrase+" — for "+profile.actor.toLowerCase()+". Cut or extend rows freely.");}
     else{
       var subj=shortPhrase((raw.match(/(?:tracking|managing|organising|organizing)\s+([a-z][a-z ]{2,40})/i)||[])[1]||"records",4);
       features=[
@@ -499,7 +909,8 @@
     var screens=useDomainSpecs&&domain.screens?domain.screens.slice():(doc.pages||[]).slice(0,12).map(screenSpec);
     if(useDomainSpecs)metaMap.screens=meta("inferred","high","Screens designed around the journey, since the document described reports rather than navigation.");
     else if(screens.length>=2)metaMap.screens=meta("input","high","Screens named in the input, each given a purpose and component list.");
-    else if(domain){screens=domain.screens.slice();metaMap.screens=meta("inferred","high","No screens named, so Astrid laid out the smallest set that covers the journey.");}
+    else if(keepDomain){screens=domain.screens.slice();metaMap.screens=meta("inferred","high","No screens named, so Astrid laid out the smallest set that covers the journey.");}
+    else if(subj){screens=subj.screens.slice();metaMap.screens=meta("inferred","high","Screens laid out for "+profile.subjectPhrase+", covering the journey end to end.");}
     else{
       screens=[S("Home","Status at a glance and the next action.","Status cards, attention list, primary action"),
         S("Records","Search, filter, and open every record.","Search, filter chips, card list"),
@@ -515,7 +926,8 @@
     var entities=useDomainSpecs&&domain.entities?domain.entities.slice():(doc.data||[]).slice(0,12).map(entitySpec);
     if(useDomainSpecs)metaMap.entities=meta("inferred","high","Schema modelled from what the product must store, since the document named no entities.");
     else if(entities.length)metaMap.entities=meta("input","high","Entities from the input, fields completed where the document left them implicit.");
-    else if(domain){entities=domain.entities.slice();metaMap.entities=meta("inferred","high","No schema in the input, so Astrid modelled the records this product cannot function without.");}
+    else if(keepDomain){entities=domain.entities.slice();metaMap.entities=meta("inferred","high","No schema in the input, so Astrid modelled the records this product cannot function without.");}
+    else if(subj){entities=subj.entities.slice();metaMap.entities=meta("inferred","high","Schema modelled from what "+profile.subjectPhrase+" must store.");}
     else{
       entities=[E("Record","id, owner_id, title, status, due_at, notes, created_at, updated_at","Belongs to one owner; every query owner-scoped"),
         E("Owner","id, email, display_name, created_at","Owns Records"),
@@ -524,7 +936,8 @@
     }
     /* journey */
     var journey;
-    if(domain&&(useDomainSpecs||(doc.features||[]).length<3)){journey=domain.journey.slice();metaMap.journey=meta("inferred","high","The shortest path from opening the tool to the outcome it exists for.");}
+    if(keepDomain&&(useDomainSpecs||shortMode)){journey=domain.journey.slice();metaMap.journey=meta("inferred","high","The shortest path from opening the tool to the outcome it exists for.");}
+    else if(shortMode&&subj){journey=subj.journey.slice();metaMap.journey=meta("inferred","high","The shortest path for "+profile.actor.toLowerCase()+" from opening "+name+" to the outcome it exists for.");}
     else{
       journey=["Arrive at "+screens[0].name+" and immediately see current status and the next action",
         "Move to "+(screens[1]?screens[1].name:"the main workspace")+" to find or create the record that matters",
@@ -536,6 +949,7 @@
     var pitch,problem;
     var labelledPitch=(doc.overview||"").match(/Pitch:\s*([^\n]+)/i);
     if(labelledPitch){pitch=clean(labelledPitch[1]);metaMap.pitch=meta("input","high","Edited in the form; prompts regenerate from your words here.");}
+    else if(shortMode&&!keepDomain&&subj){pitch=subj.pitch;metaMap.pitch=meta("inferred","high","Written from your subject ("+profile.subjectPhrase+") and who it serves, in new words.");}
     else if(domain){pitch=domain.pitch(name);metaMap.pitch=meta("inferred","high","Written from the concept, in new words, not lifted from the input.");}
     else{
       var job=shortPhrase(features[0].name,6).toLowerCase();
@@ -544,6 +958,7 @@
     }
     var labelledProblem=(doc.overview||"").match(/Problem:\s*([^\n]+)/i);
     if(labelledProblem){problem=clean(labelledProblem[1]);metaMap.problem=meta("input","high","Edited in the form.");}
+    else if(shortMode&&!keepDomain&&subj){problem=subj.problem;metaMap.problem=meta("inferred","high","The specific pain around "+profile.subjectPhrase+" this removes.");}
     else if(domain){problem=domain.problem;metaMap.problem=meta("inferred","high","The pain this category of tool exists to remove.");}
     else{problem="The work currently lives in memory, message threads, and spreadsheets, so steps get missed, status is invisible, and nobody can prove what happened.";
       metaMap.problem=meta("decision","low","No problem statement in the input; Astrid stated the usual one for this shape of tool. Replace with the real pain.");}
@@ -559,7 +974,8 @@
     }else if(false){
       auth="No accounts in v1: the tool works signed-out, nothing personal is stored server-side, and reviewer or admin actions sit behind a separate signed-in role.";
       metaMap.auth=meta("input","high","The input explicitly ruled accounts out for v1.");
-    }else if(domain){auth=domain.auth;metaMap.auth=meta("inferred","high","Chosen to match who owns the data in this kind of product.");}
+    }else if(shortMode&&!keepDomain&&subj){auth=subj.auth;metaMap.auth=meta("inferred","high","Roles matched to "+profile.actor.toLowerCase()+" and who owns the "+profile.objectNoun+" data.");}
+    else if(domain){auth=domain.auth;metaMap.auth=meta("inferred","high","Chosen to match who owns the data in this kind of product.");}
     else{
       auth="Email magic-link sign-in. Every record belongs to an owner, and every query is owner-scoped server-side, so one person can never read another person's data. No passwords to store or leak.";
       decide("auth","Astrid decision: magic-link accounts with owner-scoped data, because the records are personal. Switch to no-accounts if this is a public tool.");
@@ -567,7 +983,10 @@
     /* integrations */
     var integrations=(doc.integrations||[]).slice(0,10).map(integrationSpec);
     if(integrations.length)metaMap.integrations=meta("input","high","Named in the input; each given a concrete job and a key-handling rule.");
-    else{
+    else if(shortMode&&subj){
+      integrations=subj.integrations.slice();
+      metaMap.integrations=meta("inferred","medium","Channels "+profile.subjectPhrase+" actually needs; each behind environment variables with an honest not-connected state.");
+    }else{
       integrations=[{name:"Email notifications",purpose:INTEGRATION_PURPOSE["email notifications"]}];
       decide("integrations","Astrid decision: email notifications only, because reminders and confirmations need a channel. Remove if the tool is purely in-browser.");
     }
@@ -579,7 +998,8 @@
       design=(domain?domain.design:designLines.map(function(d){return cap(paraphrase(d.replace(/\.$/,"")))+".";}).join(" "))
         +(exactTokens.length?" Exact values from the input: "+exactTokens.join("; ")+".":"");
       metaMap.design=meta("input","high","Colours and type from the input stay exact; mood restated as buildable direction.");
-    }else if(domain){design=domain.design;metaMap.design=meta("inferred","medium","Direction matched to where and how this gets used.");}
+    }else if(shortMode&&!keepDomain&&subj){design=subj.design;metaMap.design=meta("inferred","medium","Direction matched to "+profile.subjectPhrase+" and where it gets used.");}
+    else if(domain){design=domain.design;metaMap.design=meta("inferred","medium","Direction matched to where and how this gets used.");}
     else{
       design="Calm neutral surfaces, one confident accent colour, generous spacing, large tap targets, status colours reserved for meaning. No stock-photo clichés, no decorative gradients.";
       decide("design","Astrid decision: a restrained default system so the builder does not invent a brand. Replace with real colours and type when they exist.");
@@ -606,7 +1026,9 @@
       constraints.push(t||cap(paraphrase(c.replace(/\.$/,"")))+".");
     });
     if(constraints.length||nonGoals.length)metaMap.constraints=meta("input","high","Rules from the input, split into hard constraints and explicit non-goals.");
+    if(!constraints.length&&shortMode&&subj)constraints=subj.constraints.slice();
     if(!constraints.length)constraints.push("Scope is exactly this spec: no unrelated features, no social layer, no settings sprawl.");
+    if(!nonGoals.length&&shortMode&&subj)nonGoals=subj.nonGoals.slice();
     if(!nonGoals.length)nonGoals.push("Anything not listed in the feature specs is out of scope for v1, however easy it looks.");
     if(!constraintLines.length)decide("constraints","Astrid decision: v1 scope fenced to the feature list, because short descriptions otherwise balloon.");
     metaMap.nonGoals=metaMap.constraints;
