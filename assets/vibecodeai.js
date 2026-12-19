@@ -8,16 +8,16 @@
   function paras(lines){return lines.filter(function(l){return l.trim()&&!/^\s*(?:[-*+]|\d+[.)]|#|\|)/.test(l);}).map(clean);}
 
   var CATS=[
-    ["features",/feature|functional|capabilit|requirement|user stor|use case|scope of work|what it does/i],
+    ["features",/feature|functional|capabilit|requirement|user stor|use case|scope of work|what it does|the flow|how it works|workflow|core pillars|modules?|categories|claim types|badge|embed|key features/i],
     ["pages",/\bpages?\b|\bscreens?\b|\broutes?\b|\bviews?\b|navigation|sitemap|ui flow|user flow/i],
     ["data",/data model|database|schema|entit|table|collection|fields/i],
     ["auth",/auth|login|sign[- ]?in|role|permission|account|user type/i],
     ["integrations",/integration|api|third[- ]party|external service|webhook/i],
     ["design",/design|brand|visual|ui\/ux|style|color|colour|typography|theme/i],
     ["stack",/tech stack|technology|stack|architecture|framework|hosting|deploy/i],
-    ["constraints",/constraint|non[- ]goal|out of scope|limitation|must not|never|rule/i],
-    ["acceptance",/acceptance|success criteria|definition of done|test|qa|validation/i],
-    ["overview",/overview|purpose|summary|introduction|problem|vision|goal|about|product/i]
+    ["constraints",/constraint|non[- ]goal|out of scope|limitation|must not|never|rule|safety|accuracy|guardrail/i],
+    ["acceptance",/acceptance|success criteria|definition of done|test|qa|validation|kill criteria|unknowns to measure/i],
+    ["overview",/overview|purpose|summary|introduction|problem|vision|goal|about|product|positioning/i]
   ];
   function catOf(h){for(var i=0;i<CATS.length;i++)if(CATS[i][1].test(h))return CATS[i][0];return null;}
 
@@ -37,7 +37,13 @@
       var cat=s.heading?catOf(s.heading):null, b=bullets(s.lines), p=paras(s.lines);
       if(s.level>=3&&s.heading){ /* subheading = named item under parent context; keep as feature candidate */
         out.features.push(s.heading+(p[0]?": "+p[0]:"")); }
-      if(!cat)return;
+      if(!cat){
+        if(s.level===2&&s.heading&&!/who it|tiers|pricing|growth|unknowns|roadmap|contribut|licen[cs]e|credits|getting started|installation|documentation|stripe|payment links|how leads|traffic|publish|site pages/i.test(s.heading)){
+          var fb=b.length?b:p.slice(0,3);
+          fb.forEach(function(x){out.features.push(s.heading+": "+x);});
+        }
+        return;
+      }
       if(cat==="overview"){if(!out.overview)out.overview=p.join(" ");out.features=out.features.concat([]);}
       else if(cat==="data"){
         s.lines.forEach(function(l){
@@ -62,7 +68,12 @@
     if(hex.length&&out.design.join(" ").indexOf(hex[0])<0)out.design.push("Colors: "+hex.join(", "));
     var fonts=text.match(/(?:font|typeface|typography)[:\s]+([A-Z][A-Za-z ]{2,30})/gi)||[];
     fonts.forEach(function(f){if(!out.design.some(function(x){return /font/i.test(x);}))out.design.push(clean(f));});
-    if(!out.auth.length&&/log ?in|sign ?up|sign ?in|account|password|magic link|oauth/i.test(text))out.auth.push("Accounts / sign-in mentioned in the document (details not specified).");
+    lines.forEach(function(l){
+      var dm=l.match(/^\s*(?:[-*+]\s*)?Design:\s*(.+)$/i); if(dm)out.design.push(clean(dm[1]));
+      var cm=l.match(/^\s*(?:[-*+]\s*)?(?:Technical rules|Do NOT build|Constraints|Non-goals):\s*(.+)$/i); if(cm)out.constraints.push(clean(cm[1]));
+    });
+    if(/no (?:accounts?|login|sign[- ]?in)\b/i.test(text))out.auth.push("No accounts / no login specified in the document.");
+    else if(!out.auth.length&&/log ?in|sign ?up|sign ?in|account|password|magic link|oauth/i.test(text))out.auth.push("Accounts / sign-in mentioned in the document (details not specified).");
     if(!out.title){var l0=lines.filter(function(l){return l.trim();})[0]||"";out.title=clean(l0).slice(0,80);}
     ["features","pages","data","auth","integrations","design","stack","constraints","acceptance"].forEach(function(k){out[k]=uniq(out[k]).slice(0,40);});
     if(!out.features.length)out.gaps.push("No feature list found — add a Features section with bullets, or edit the understood panel below.");
