@@ -695,8 +695,11 @@ function makeZip(files){
 }
 
 /* ---------- package assembly ---------- */
-function buildPackage(o){
+function buildPackage(o,opts){
+  opts=opts||{};
   var d=o.input,fc=fullConfig(o),seed=seedDataset(o),ev=evalSet(o);
+  var ds=opts.dataset||null;
+  if(ds&&ds.train&&ds.train.length){seed=ds.train;fc.dataset={source:"arch1tech-synthetic-dataset-generator",train_rows:ds.train.length,eval_rows:(ds.eval||[]).length,test_rows:(ds.test||[]).length,note:"Generated dataset attached from the Synthetic Dataset Generator instead of the small seed. Synthetic, labelled, human review required."};}
   var card=modelCardFull(o,fc);
   var nb=notebookFull(o,fc,seed,ev,card);
   var nbName=d.slug+"-train-benchmark-push.ipynb";
@@ -709,13 +712,18 @@ function buildPackage(o){
     {name:"benchmark.py",description:"Baseline-vs-tuned benchmarking: task pass, must-not, format, perplexity, latency, memory, samples",content:pyBenchmark()},
     {name:"eval.py",description:"Thin CLI wrapper around benchmark.py",content:pyEval()},
     {name:"push_to_hf.py",description:"Create HF repo, upload model + card + eval results (token from env)",content:pyPush()},
-    {name:"dataset_seed.jsonl",description:"Synthetic labelled seed examples — review/replace before real training",content:jsonl(seed)},
+    {name:"dataset_seed.jsonl",description:ds?"Generated training split from Synthetic Dataset Generator ("+seed.length+" rows, synthetic labelled, review required)":"Synthetic labelled seed examples — review/replace before real training",content:jsonl(seed)},
     {name:"eval_set.jsonl",description:"Held-out eval prompts with rubric hooks — never train on these",content:jsonl(ev)},
     {name:"requirements.txt",description:"Pinned dependencies",content:PINS.join("\n")+"\n"},
     {name:".gitignore",description:"Keep tokens, checkpoints, and outputs out of git",content:".env\n*.token\noutputs/\n__pycache__/\n*.safetensors\n*.gguf\neval_results.json\n"},
     {name:"LICENSE.md",description:"License recommendation + base-model license warning",content:licenseNote(o,fc)},
     {name:"DESIGN_PACK.md",description:"Full Astrid design pack (inferences, route ladder, dataset/eval plans)",content:o.markdown+"\n"}
   ];
+  if(ds){
+    if(ds.eval&&ds.eval.length)files.push({name:"dataset_eval.jsonl",description:"Generated held-out eval split — never train on these",content:jsonl(ds.eval)});
+    if(ds.test&&ds.test.length)files.push({name:"dataset_test.jsonl",description:"Generated held-out test split — final check only",content:jsonl(ds.test)});
+    if(ds.datasheet)files.push({name:"DATASHEET.md",description:"Synthetic dataset datasheet: provenance, quality report, limitations",content:ds.datasheet});
+  }
   files.forEach(function(f){f.size=new TextEncoder().encode(f.content).length;});
   return {files:files,zipName:d.slug+"-llm-package.zip",notebookName:nbName,
     config:fc,seed:seed,evalSet:ev,modelCard:card,notebook:nb,
