@@ -6,7 +6,7 @@
 <main>
 <div class="hero"><div class="wrap"><p class="eyebrow">Custom LLM Studio · Astrid designs it · No API key required</p>
 <h1>Give Astrid the description or system prompt.<br><em>She figures out the rest.</em></h1>
-<p class="muted" style="font-size:1.1rem;max-width:820px">That's the whole input — no use-case, size, compute or license forms. Astrid infers all of that from your text, shows her reasoning and confidence, and turns it into a custom LLM blueprint: the honest route ladder (prompt-only first, RAG, then Unsloth fine-tune), config draft, dataset plan, eval plan with kill criteria, a Hugging Face model card, and a Colab/Kaggle training notebook you run with your own tokens.</p>
+<p class="muted" style="font-size:1.1rem;max-width:820px">That's the whole input — no use-case, size, compute or license forms. Astrid infers all of that from your text, shows her reasoning and confidence, and turns it into a custom LLM blueprint: the honest route ladder (prompt-only first, RAG, then Unsloth fine-tune), config draft, dataset plan, eval plan with kill criteria, and a complete ready-to-run package: Run-All Colab notebook that trains, benchmarks, writes the model card with measured results, and pushes to Hugging Face — plus all code files and documentation.</p>
 <p><span class="pill">Runs 100% in your browser</span> <span class="pill grey">Local design generator beta</span> <span class="pill gold">Exports BYO today — no one-click training claim</span></p></div></div>
 
 <section><div class="wrap">
@@ -32,18 +32,31 @@
 <h2>2 · Astrid's design</h2>
 <p class="muted small">Editable — change the inputs above and regenerate, or edit the pack after download. The route ladder is the honest order: prompt-only baseline first, and the tune only ships if it beats that baseline on held-out evals.</p>
 <div id="summary"></div>
+<h3 style="margin-top:18px">Complete ready-to-run package</h3>
+<p class="muted">One download, everything included: a <strong>Run-All Colab notebook</strong> that trains your model, benchmarks baseline vs tuned, writes the professional model card with the <em>measured</em> results, and pushes to Hugging Face — plus standalone code files, dataset/eval JSONL, config, and documentation.</p>
+<div class="cta-row">
+<button class="btn" id="dl-zip" type="button">Download complete package (.zip)</button>
+<button class="btn secondary" id="dl-notebook" type="button">Notebook only (.ipynb)</button>
+<button class="btn light" id="save-design" type="button">Save to My Agents</button>
+</div>
+<h4>Run in Colab</h4>
+<ol class="muted">
+<li>Upload the notebook to Google Colab; Runtime → Change runtime type → <strong>GPU</strong>.</li>
+<li>Add a write-scoped Hugging Face token as a Colab secret named <code>HF_TOKEN</code> — never paste it into a cell.</li>
+<li>Set <code>HF_REPO</code> in the config cell to <code>&lt;your-username&gt;/your-model</code>. Review the synthetic seed dataset cell.</li>
+<li><strong>Run All.</strong> <code>SMOKE_MODE=True</code> first proves the pipeline in minutes; set it <code>False</code> for the real run.</li>
+</ol>
+<h4>Benchmarking, built in</h4>
+<p class="muted">The notebook benchmarks the prompt-only baseline and the tuned model on the same held-out eval set: task pass rate, must-not/refusal compliance, format compliance, perplexity, latency (tokens/sec), peak GPU memory, and side-by-side sample outputs — saved to <code>eval_results.json</code> and inserted into the model card before push. Optional lm-eval-harness cell included with a compute warning. <strong>No benchmark numbers exist until your run measures them</strong> — the card ships with placeholders, never invented metrics. Kill rule: tuned must beat baseline with no safety regression, or it doesn't ship.</p>
+<h4>Package manifest</h4>
+<div id="manifest"></div>
 <h3 style="margin-top:18px">Full design pack (Markdown)</h3>
 <div class="out" id="pack"></div>
 <div class="cta-row">
-<button class="btn" id="dl-pack" type="button">Download design pack (.md)</button>
+<button class="btn secondary" id="dl-pack" type="button">Download design pack (.md)</button>
 <button class="btn secondary" id="copy-pack" type="button">Copy pack</button>
-<button class="btn secondary" id="dl-config" type="button">Config (.json)</button>
-<button class="btn secondary" id="dl-data" type="button">Dataset examples (.jsonl)</button>
-<button class="btn secondary" id="dl-notebook" type="button">Training notebook (.ipynb)</button>
-<button class="btn secondary" id="dl-card" type="button">HF model card (README.md)</button>
-<button class="btn light" id="save-design" type="button">Save to My Agents</button>
 </div>
-<p class="small muted">Dataset examples are synthetic and labelled — review and replace with real, rights-cleared examples before training. Notebook tokens go in Colab/Kaggle secrets, never hardcoded.</p>
+<p class="small muted">Dataset seed rows are synthetic and labelled — review and replace with real, rights-cleared examples before real training. You supply the GPU and HF token; model quality is dataset quality.</p>
 </div>
 </div>
 
@@ -65,8 +78,9 @@
 <footer><div class="wrap footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><div><strong>Arch1tech 2.0</strong> by Or4cl3 AI Solutions<br><span class="small">The prompt is the product. · <a href="lab.html">Lab</a> · <a href="vibecodeai.html">VibeCodeAI</a> · <a href="astrid.html">Astrid</a> · <a href="ooml.html">OOML</a> · <a href="docs.html">Docs</a></span></div></div></footer>
 <script src="assets/lab.js"></script>
 <script src="assets/llm-studio.js"></script>
+<script src="assets/llm-package.js"></script>
 <script>
-var current=null;
+var current=null,pkg=null;
 function val(id){return $(id).value;}
 function gather(ov){return {name:val("m-name"),description:val("m-desc"),systemPrompt:val("m-sys"),overrides:ov||{}};}
 function dl(text,name,type){var b=new Blob([text],{type:type||"text/plain"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);}
@@ -88,20 +102,24 @@ function generate(ov){
     "<h3>Kill criteria</h3><ul>"+current.evalPlan.kill_criteria.map(function(k){return "<li>"+esc(k)+"</li>";}).join("")+"</ul>"+
     "<h3>Distilled system prompt</h3><div class=\"out\">"+esc(current.distilledSystemPrompt)+"</div>";
   $("apply-ov").onclick=function(){generate({useCase:val("ov-use"),size:val("ov-size"),compute:val("ov-compute"),license:val("ov-license")});};
+  pkg=LLMPackage.buildPackage(current);
+  $("manifest").innerHTML="<table style=\"width:100%;border-collapse:collapse\">"+pkg.files.map(function(f,i){
+    return "<tr><td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a\"><code>"+esc(f.name)+"</code><br><span class=\"small muted\">"+esc(f.description)+"</span></td>"+
+    "<td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a;white-space:nowrap\" class=\"small muted\">"+(f.size/1024).toFixed(1)+" KB</td>"+
+    "<td style=\"padding:6px 8px;border-bottom:1px solid #2a2a3a\"><button class=\"btn secondary\" type=\"button\" data-dl=\""+i+"\">Download</button></td></tr>";}).join("")+"</table>";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dl]"),function(b){b.onclick=function(){var f=pkg.files[+b.getAttribute("data-dl")];dl(f.content,f.name);};});
   $("pack").textContent=current.markdown;
   $("output").classList.remove("hidden");
   $("import-astrid").disabled=false;
-  $("status").textContent="Design ready. Download the pack, run the notebook BYO, or import into Astrid.";
+  $("status").textContent="Design + complete package ready. Download the ZIP, Run All in Colab, or import into Astrid.";
   $("output").scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("generate").onclick=function(){generate();};
 $("example").onclick=function(){var e=LLMStudio.EXAMPLE;$("m-name").value=e.name;$("m-desc").value=e.description;$("m-sys").value=e.systemPrompt;generate();};
 $("dl-pack").onclick=function(){if(current)dl(current.markdown,current.input.slug+"-design-pack.md","text/markdown");};
 $("copy-pack").onclick=function(){if(!current)return;if(navigator.clipboard)navigator.clipboard.writeText(current.markdown).then(function(){$("status").textContent="Design pack copied.";});};
-$("dl-config").onclick=function(){if(current)dl(JSON.stringify(current.config,null,2),current.input.slug+"-config.json","application/json");};
-$("dl-data").onclick=function(){if(current)dl(current.dataset.example_rows.map(function(r){return JSON.stringify(r);}).join("\n")+"\n",current.input.slug+"-dataset-examples.jsonl","application/json");};
-$("dl-notebook").onclick=function(){if(current)dl(JSON.stringify(current.notebook,null,1),current.input.slug+"-train-unsloth.ipynb","application/json");};
-$("dl-card").onclick=function(){if(current)dl(current.modelCard,"README.md","text/markdown");};
+$("dl-zip").onclick=function(){if(!pkg)return;var b=new Blob([pkg.zip()],{type:"application/zip"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=pkg.zipName;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},500);$("status").textContent="Complete package downloaded: "+pkg.files.length+" files.";};
+$("dl-notebook").onclick=function(){if(pkg)dl(pkg.files[0].content,pkg.notebookName,"application/json");};
 $("save-design").onclick=function(){if(!current)return;var plans=read("arch1tech_plans",[]);
   plans.unshift({id:"plan-"+Date.now(),name:current.input.name+" — custom LLM design",job:current.distilledSystemPrompt.split("\n")[0],input:"Custom LLM Studio",action:current.markdown,result:"Reviewable model blueprint + exports",schedule:"On demand",tools:"Unsloth · Hugging Face · Colab/Kaggle (BYO)",edits:[],status:"Lab blueprint",createdAt:new Date().toISOString()});
   store("arch1tech_plans",plans);$("status").textContent="Saved to My Agents on this device.";};
