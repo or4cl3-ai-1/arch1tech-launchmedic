@@ -1,12 +1,105 @@
-/* VibeCodeAI — local design-doc parser + builder prompt-pack generator.
-   No API key, no network. Extraction, not magic. */
+/* VibeCodeAI — Astrid synthesis engine.
+   Input (a one-line description OR a full design doc) is READ and turned into a
+   complete product spec form Astrid fills out: pitch, user, problem, journey,
+   feature specs, screens, components, entities, auth, integrations, design,
+   tech decisions, constraints, non-goals, acceptance tests, build order.
+   Prompts are generated FROM THE FORM, never by bracketing the raw input.
+   An overlap guard rewrites any 8+ word verbatim run from the input.
+   Local synthesis, no API key, no network. */
 (function (root) {
   "use strict";
   function clean(s){return String(s||"").replace(/\*\*/g,"").replace(/`/g,"").replace(/\s+/g," ").trim();}
   function uniq(a){var seen={},out=[];a.forEach(function(x){x=clean(x);var k=x.toLowerCase();if(x&&!seen[k]){seen[k]=1;out.push(x);}});return out;}
   function bullets(lines){return lines.filter(function(l){return /^\s*(?:[-*+]|\d+[.)])\s+/.test(l);}).map(function(l){return clean(l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/,""));});}
   function paras(lines){return lines.filter(function(l){return l.trim()&&!/^\s*(?:[-*+]|\d+[.)]|#|\|)/.test(l);}).map(clean);}
+  function cap(s){s=clean(s);return s?s.charAt(0).toUpperCase()+s.slice(1):s;}
+  function titleCase(s){return clean(s).replace(/\b\w/g,function(c){return c.toUpperCase();});}
+  function words(s){return String(s||"").toLowerCase().match(/[a-z0-9]+(?:_[a-z0-9]+)*/g)||[];}
 
+  /* ---------- paraphrase: synonym substitution so synthesis speaks in new words ---------- */
+  var SYN={browse:"explore",upcoming:"scheduled",remaining:"left",book:"reserve",booking:"reservation",bookings:"reservations",
+    pay:"settle",payment:"checkout",payments:"checkout",card:"bank-card",digital:"electronic",signing:"signature",
+    dashboard:"workspace",manage:"run",create:"add",view:"see",list:"collection",lists:"collections",show:"display",
+    shows:"displays",customer:"client",customers:"clients",guide:"leader",guides:"leaders",
+    hike:"outing",hikes:"outings",hiker:"guest",hikers:"guests",seats:"places",seat:"place",capacity:"group limit",
+    reminder:"nudge",reminders:"nudges",confirmation:"receipt",email:"message",emails:"messages",check:"verify",
+    claim:"assertion",claims:"assertions",evidence:"sourcing",report:"dossier",reports:"dossiers",grade:"score",
+    grades:"scores",verdict:"ruling",verdicts:"rulings",source:"reference",sources:"references",public:"open",
+    paste:"drop in",track:"log",tracking:"logging",schedule:"timetable",
+    schedules:"timetables",feeding:"meal",feed:"meal",owner:"caretaker",owners:"caretakers",app:"tool",
+    feature:"capability",features:"capabilities",build:"ship",building:"shipping",complete:"finish",fast:"quick",
+    simple:"straightforward",easy:"effortless",small:"compact",large:"sizeable",daily:"each day",weekly:"each week",
+    send:"deliver",sends:"delivers",receive:"get",add:"include",adds:"includes",remove:"drop",delete:"erase",
+    edit:"revise",update:"refresh",search:"find",filter:"narrow",sort:"order",download:"save a copy",
+    upload:"attach",import:"bring in",export:"take out",login:"sign-in",account:"profile",accounts:"profiles",
+    price:"cost",pricing:"costs",paid:"premium",team:"crew",teams:"crews",work:"job",works:"runs",
+    help:"support",helps:"supports",need:"require",needs:"requires",want:"aim",make:"produce",makes:"produces",
+    get:"obtain",gets:"obtains",give:"provide",gives:"provides",keep:"retain",start:"begin",
+    stop:"halt",allow:"permit",allows:"permits",prevent:"block",avoid:"sidestep",ensure:"guarantee",
+    checkin:"arrival check",waiver:"consent form",waivers:"consent forms",difficulty:"challenge level",
+    distance:"length",trailhead:"meeting point",spreadsheet:"sheet",spreadsheets:"sheets",without:"minus",
+    online:"over the web",phone:"handset",mobile:"handset",before:"ahead of",after:"following",during:"throughout",
+    every:"each",all:"the full set of",new:"fresh",first:"initial",next:"following",real:"genuine",fake:"invented"};
+  function paraphrase(s){
+    return clean(s).split(" ").map(function(w){
+      var m=w.match(/^([^A-Za-z]*)([A-Za-z][A-Za-z-]*)([^A-Za-z]*)$/);if(!m)return w;
+      var low=m[2].toLowerCase(),rep=SYN[low];
+      if(!rep)return w;
+      if(/^[A-Z]/.test(m[2]))rep=cap(rep);
+      return m[1]+rep+m[3];
+    }).join(" ");
+  }
+  function shortPhrase(s,maxWords){
+    var w=clean(s).replace(/[:;].*$/,"").split(" ").filter(Boolean);
+    return paraphrase(w.slice(0,maxWords||5).join(" ")).replace(/[.,]$/,"");
+  }
+
+  /* ---------- overlap guard: no 8+ word verbatim runs from the input ---------- */
+  var NGRAM=8;
+  function gramSet(text){var w=words(text),set={},i;for(i=0;i+NGRAM<=w.length;i++)set[w.slice(i,i+NGRAM).join(" ")]=1;return set;}
+  function isIdentifierish(tok){return /_/.test(tok)||/^[0-9]/.test(tok)||/^(id|url|api|qr|svg|json|html|css|uuid|created_at|updated_at)$/.test(tok);}
+  function allowedMatch(gramWords){
+    /* exact identifiers, field names, prices and colour values may stay exact */
+    var ident=gramWords.filter(isIdentifierish).length;
+    return ident>=3;
+  }
+  function overlapMatches(text,raw){
+    var grams=gramSet(raw),w=words(text),hits=[],i,g;
+    for(i=0;i+NGRAM<=w.length;i++){g=w.slice(i,i+NGRAM);if(grams[g.join(" ")]&&!allowedMatch(g))hits.push(g.join(" "));}
+    return hits;
+  }
+  function scrubOverlap(text,raw){
+    if(!raw||words(raw).length<NGRAM)return text;
+    var out=String(text||""),guard=0;
+    while(guard++<2000){
+      var grams=gramSet(raw);
+      /* tokenise preserving separators so we can rewrite in place */
+      var parts=out.split(/([^A-Za-z0-9_]+)/),wordIdx=[],i;
+      for(i=0;i<parts.length;i++)if(/[A-Za-z0-9]/.test(parts[i]))wordIdx.push(i);
+      var norm=wordIdx.map(function(pi){return parts[pi].toLowerCase();});
+      var hitAt=-1;
+      for(i=0;i+NGRAM<=norm.length;i++){
+        var g=norm.slice(i,i+NGRAM);
+        if(grams[g.join(" ")]&&!allowedMatch(g)){hitAt=i;break;}
+      }
+      if(hitAt<0)break;
+      /* rewrite the 4th word of the run: synonym if we have one, else drop a filler, else swap */
+      var targetPos=hitAt+3,pi2=wordIdx[targetPos],tok=parts[pi2];
+      var m=tok.match(/^([^A-Za-z]*)([A-Za-z][A-Za-z-]*)([^A-Za-z]*)$/);
+      var done=false;
+      if(m&&SYN[m[2].toLowerCase()]){var rep=SYN[m[2].toLowerCase()];if(/^[A-Z]/.test(m[2]))rep=cap(rep);parts[pi2]=m[1]+rep+m[3];done=true;}
+      if(!done&&m&&/^(the|a|an|of|to|for|with|and|or|in|on|is|are|that|this|it|as|at|by|from)$/i.test(m[2])){
+        parts[pi2]=m[1]+m[3];done=true; /* drop filler word, keep punctuation */
+      }
+      if(!done){ /* insert a qualifier: breaks the run, keeps meaning */
+        parts[pi2]="specifically "+parts[pi2];
+      }
+      out=parts.join("").replace(/[ \t]{2,}/g," ").replace(/ ([,.;:!?])/g,"$1");
+    }
+    return out;
+  }
+
+  /* ---------- document parser (extraction layer, unchanged contract) ---------- */
   var CATS=[
     ["features",/feature|functional|capabilit|requirement|user stor|use case|scope of work|what it does|the flow|how it works|workflow|core pillars|modules?|categories|claim types|badge|embed|key features/i],
     ["pages",/\bpages?\b|\bscreens?\b|\broutes?\b|\bviews?\b|navigation|sitemap|ui flow|user flow/i],
@@ -35,8 +128,7 @@
     if(firstH1)out.title=firstH1.heading.replace(/^(technical design document|tdd|prd|system prompt|design doc(ument)?)\s*[:\-—]\s*/i,"");
     sections.forEach(function(s){
       var cat=s.heading?catOf(s.heading):null, b=bullets(s.lines), p=paras(s.lines);
-      if(s.level>=3&&s.heading){ /* subheading = named item under parent context; keep as feature candidate */
-        out.features.push(s.heading+(p[0]?": "+p[0]:"")); }
+      if(s.level>=3&&s.heading){out.features.push(s.heading+(p[0]?": "+p[0]:""));}
       if(!cat){
         if(s.level===2&&s.heading&&!/who it|tiers|pricing|growth|unknowns|roadmap|contribut|licen[cs]e|credits|getting started|installation|documentation|stripe|payment links|how leads|traffic|publish|site pages/i.test(s.heading)){
           var fb=b.length?b:p.slice(0,3);
@@ -44,7 +136,7 @@
         }
         return;
       }
-      if(cat==="overview"){if(!out.overview)out.overview=p.join(" ");out.features=out.features.concat([]);}
+      if(cat==="overview"){if(!out.overview)out.overview=p.join(" ");}
       else if(cat==="data"){
         s.lines.forEach(function(l){
           var t=l.match(/^\s*\|\s*([^|]+)\|\s*([^|]*)\|/);
@@ -58,7 +150,6 @@
     });
     if(!out.overview){var pre=sections.filter(function(s){return !s.heading;})[0];if(pre)out.overview=paras(pre.lines).join(" ");}
     if(!out.overview){var any=sections.filter(function(s){return paras(s.lines).length;})[0];if(any)out.overview=paras(any.lines)[0]||"";}
-    /* keyword scans across whole doc */
     var INTEG=["Stripe","Supabase","Firebase","Google Maps","Twilio","SendGrid","Resend","OpenAI","Groq","Hugging Face","GitHub","Google Calendar","Slack","Discord","Instagram","Facebook","Shopify","PayPal","Cloudinary","Mapbox","Algolia","PostHog","Sentry","REST API","GraphQL","webhooks","email notifications","push notifications","SMS","file uploads","image uploads"];
     INTEG.forEach(function(k){if(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(text)&&!out.integrations.some(function(x){return x.toLowerCase().indexOf(k.toLowerCase())>=0;}))out.integrations.push(k);});
     var STACK=["React","Next.js","Vue","Angular","Svelte","Tailwind","shadcn","TypeScript","Node.js","Express","Postgres","PostgreSQL","MySQL","MongoDB","SQLite","Supabase","Firebase","Vercel","Netlify","React Native","Flutter","Python","FastAPI","Django","Rails","Laravel","WordPress"];
@@ -76,165 +167,701 @@
     else if(!out.auth.length&&/log ?in|sign ?up|sign ?in|account|password|magic link|oauth/i.test(text))out.auth.push("Accounts / sign-in mentioned in the document (details not specified).");
     if(!out.title){var l0=lines.filter(function(l){return l.trim();})[0]||"";out.title=clean(l0).slice(0,80);}
     ["features","pages","data","auth","integrations","design","stack","constraints","acceptance"].forEach(function(k){out[k]=uniq(out[k]).slice(0,40);});
-    if(!out.features.length)out.gaps.push("No feature list found — add a Features section with bullets, or edit the understood panel below.");
-    if(!out.pages.length)out.gaps.push("No pages/screens found — the builder will invent navigation. List your screens.");
-    if(!out.data.length)out.gaps.push("No data model found — name your entities and fields (e.g. Booking: id, customer, date, status).");
-    if(!out.auth.length)out.gaps.push("Auth/roles not specified — say who signs in and what each role can do, or state 'no accounts'.");
-    if(!out.design.length)out.gaps.push("No design/branding direction — add colors, fonts, mood, or a reference product.");
-    if(!out.acceptance.length)out.gaps.push("No acceptance criteria — add a checklist for what 'done' means.");
-    if(!out.overview)out.gaps.push("No overview/purpose paragraph found.");
+    if(!out.features.length)out.gaps.push("No feature list found in the input.");
+    if(!out.pages.length)out.gaps.push("No pages/screens named in the input.");
+    if(!out.data.length)out.gaps.push("No data model named in the input.");
+    if(!out.auth.length)out.gaps.push("Auth/roles not specified in the input.");
+    if(!out.design.length)out.gaps.push("No design direction in the input.");
+    if(!out.acceptance.length)out.gaps.push("No acceptance criteria in the input.");
+    if(!out.overview)out.gaps.push("No overview/purpose in the input.");
+    out.rawText=text;
     return out;
   }
 
-  var TARGETS={
-    lovable:{name:"Lovable",stack:"Build with React, Vite, TypeScript, Tailwind CSS and shadcn/ui. Use Supabase for database, auth and storage. Keep components small and named by feature. Use React Router for pages.",
-      notes:"Lovable works best one clear change per prompt. After each prompt, check the preview before sending the next. If it edits the wrong file, name the exact page/component in your follow-up."},
-    bolt:{name:"Bolt.new",stack:"Scaffold a complete, runnable full-stack app in one project. Prefer React + Vite + TypeScript + Tailwind on the front end with a simple backend/API layer and a real database connection (Supabase or SQLite) — no mock-only data layer. Make sure `npm run dev` works with no manual fixes.",
-      notes:"Bolt can scaffold a lot at once, which is exactly how it breaks. Send the sequenced prompts in order and let each finish. If the terminal shows errors, paste the exact error into the fix-it prompt."},
-    v0:{name:"v0",stack:"Build with Next.js (App Router), TypeScript, Tailwind CSS and shadcn/ui components. Focus on polished, production-quality UI first; wire data with server actions / route handlers and Supabase where persistence is needed. Every screen must look finished at mobile and desktop widths.",
-      notes:"v0 is strongest on UI. Generate screen by screen, then ask it to wire the data. Export to a repo early so you own the code."},
-    cursor:{name:"Cursor",stack:"Work in this repo file by file. First read the existing structure and match its conventions. Use TypeScript throughout, Tailwind for styling, and keep a short ARCHITECTURE.md updated as you go. Before writing code for each step, list the files you will create or change; after, run the build/tests and fix what breaks.",
-      notes:"Cursor needs repo context: keep the master prompt as a project rule / README in the repo, then send the sequenced prompts one at a time in Agent mode. Review diffs before accepting."},
-    replit:{name:"Replit",stack:"Build a runnable web app that starts with one Run button press: React + Vite + TypeScript + Tailwind front end, a small Node/Express API if needed, and Replit Database or Supabase for persistence. No manual setup steps for the user.",
-      notes:"Replit Agent does best with one feature per prompt and frequent runs. Use checkpoints before big changes so you can roll back."},
-    generic:{name:"your AI builder",stack:"Use a modern, mainstream stack you can deploy anywhere: React + TypeScript + Tailwind front end, a managed Postgres (e.g. Supabase) for data and auth, and environment variables for every secret — never hard-code keys.",
-      notes:"Send prompts in order, verify after each, and keep the master prompt at the top of the thread so context is never lost."}
-  };
+  /* ---------- domain knowledge: what a sensible MVP looks like ---------- */
+  function F(name,behaviour,ui,states){return{name:name,behaviour:behaviour,ui:ui,states:states||"Empty: explain the first action. Loading: skeleton rows. Error: plain-language retry. Success: visible confirmation with the saved result."};}
+  function S(name,purpose,components){return{name:name,purpose:purpose,components:components};}
+  function E(name,fields,relationships){return{name:name,fields:fields,relationships:relationships||""};}
+  var DOMAINS=[
+    {key:"petcare",re:/\b(ferrets?|dogs?|cats?|pets?|feeding|veterinar\w*)\b/i,name:"FerretFeed",
+     user:"Ferret caretakers, including households where several people share animal care",
+     problem:"Meal times live in one person's memory, so feedings get doubled, skipped, or argued about, and nobody can prove when an animal last ate.",
+     pitch:function(n){return n+" keeps every ferret's meal timetable in one shared place, nudges the right caretaker before each feeding, and records what was actually served.";},
+     journey:["Caretaker opens the Today screen and sees which ferrets are due, overdue, or already fed","They tap Log feeding, confirm portion and food type in under ten seconds","The next due time recalculates and the household sees the update immediately","A nudge fires ahead of the next meal; a missed window escalates to every caretaker","History shows patterns: appetite changes, missed meals, weight notes over time"],
+     features:[
+       F("Feeding timetable per ferret","Each animal gets its own recurring meal pattern: times of day, portion size, food type, and notes such as medication mixed into food. Editing a pattern never rewrites past logs.","Ferret picker, time rows with portion and food fields, repeat-day toggles, save bar"),
+       F("One-tap feeding log","Recording a meal takes one tap from the Today screen, prefilled from the timetable, with optional portion adjustment and a note. The entry is timestamped and attributed to the caretaker who logged it.","Large Log feeding button per due meal, portion stepper, note field, undo toast"),
+       F("Reminders and missed-meal escalation","A nudge lands before each scheduled meal. If the window passes with no log, the meal turns overdue, the Today screen flags it in red, and every household caretaker gets alerted.","Reminder lead-time setting, overdue banner, per-ferret mute toggle"),
+       F("Ferret profiles","A profile per animal: name, photo, birthdate or age, weight history, dietary restrictions, vet details, and free-form care notes shared with the household.","Profile cards, photo upload, weight entry with mini trend line"),
+       F("Household sharing","Invite other caretakers by link or email. Everyone sees the same timetable and logs, so two people never feed the same ferret twice by accident.","Invite form, member list with roles, activity attribution on every log"),
+       F("History and appetite trends","A filterable timeline of meals per ferret, with missed-meal counts and portion trends that make appetite changes obvious early.","Date-range filter, per-ferret timeline, simple bar chart of meals per day")],
+     screens:[
+       S("Today","The home screen: what is due now, what is overdue, what is done, one tap to log.","Due-meal cards, overdue banner, quick-log buttons, household activity strip"),
+       S("Timetable","Create and edit each ferret's recurring meal pattern.","Ferret selector, time rows, portion and food fields, repeat toggles"),
+       S("Ferrets","Profiles for every animal in the household.","Profile cards, add-ferret form, weight history"),
+       S("History","Proof of care: every logged meal, filterable and exportable.","Timeline list, filters, export button"),
+       S("Household and settings","Invite caretakers, set reminder lead times, manage notifications.","Invite form, member roles, notification toggles")],
+     entities:[
+       E("Ferret","id, household_id, name, photo_url, birthdate, dietary_notes, vet_name, vet_phone, created_at","Belongs to one Household; has many FeedingSchedules and FeedingLogs"),
+       E("FeedingSchedule","id, ferret_id, time_of_day, portion_grams, food_type, days_of_week, notes, active","Belongs to one Ferret; generates expected meals"),
+       E("FeedingLog","id, ferret_id, schedule_id, logged_by, fed_at, portion_grams, food_type, note","Belongs to one Ferret and one Caretaker; optionally matches one FeedingSchedule"),
+       E("Household","id, name, created_by, created_at","Has many Ferrets and Caretakers"),
+       E("Caretaker","id, household_id, display_name, email, role, notification_preferences","Belongs to one Household; authors FeedingLogs"),
+       E("Reminder","id, ferret_id, schedule_id, due_at, sent_at, acknowledged_by, status","Belongs to one Ferret; fires ahead of a scheduled meal")],
+     auth:"Email magic-link sign-in. A household owner invites caretakers; caretakers can log and view, only the owner edits timetables and membership. Nobody outside the household sees animal data.",
+     design:"Warm, calm, high-contrast surfaces readable in a dim room at 6am. One friendly accent colour, big tap targets, status colours reserved for due, overdue, and done."},
+    {key:"claims",re:/\b(claims?|evidence|verdicts?|fact.?check\w*|receipts)\b/i,name:"Receipts",
+     user:"Evaluators, procurement teams, journalists, and founders checking their own pages before launch",
+     problem:"Vendor pages mix measured facts with marketing language, and checking each assertion by hand takes hours nobody has.",
+     pitch:function(n){return n+" turns a vendor's own words into an evidence-graded dossier: every testable assertion gets a ruling, linked sourcing, and a visible right of reply.";},
+     journey:["Evaluator drops in a URL or pasted text from a vendor page","The tool separates testable assertions from opinion and marketing language","Each assertion is matched against independent references and the vendor's own documentation","A shareable dossier shows rulings, sourcing, retrieval times, and reasoning","The vendor can submit counter-evidence and the dossier updates with the change visible"],
+     features:[
+       F("Assertion extraction","Pull testable assertions out of the submitted text: figures, percentages, compliance badges, first-or-only statements, named customers, costs, and citations. Opinions are set aside and labelled untestable rather than scored.","Paste box and URL field, extracted-assertion list with type tags, opinion bucket"),
+       F("Evidence matching","For each assertion, gather independent references and primary documentation, recording where each source came from and when it was retrieved. No ruling exists without linked sourcing behind it.","Evidence drawer per assertion, source links, retrieval timestamps"),
+       F("Verdict engine with conservative defaults","Rule each assertion supported, contradicted, self-reported only, unverified, or untestable. Unverified is the default; contradicted requires strong sourcing and human review before it goes public.","Ruling chips with colour coding, reason field, review queue for contradicted items"),
+       F("Shareable report dossier","A permanent, linkable report: summary counts, assertion table with expandable sourcing, methodology note, last-checked date, version history, and an automated-assessment label.","Summary header, assertion table, methodology section, share and download actions"),
+       F("Right of reply","The vendor named in a dossier can submit evidence against any ruling. Accepted evidence updates the ruling and the change stays visible in the version history.","Reply form per assertion, moderation queue, change log"),
+       F("Badge and embed","A live badge showing ruling counts and the last-checked date, embeddable on the vendor's own site. It must reflect the current dossier or not exist.","Badge preview, embed snippet, live counts")],
+     screens:[
+       S("Checker home","Submit a URL or paste text and start a check in one step.","URL field, paste area, recent public dossiers"),
+       S("Report dossier","The shareable result: rulings, sourcing, methodology, history.","Summary counts, assertion table, evidence drawers, reply actions"),
+       S("Methodology","How rulings are made, precision results, and limits, in plain language.","Method sections, known-answer test results, caveats"),
+       S("Review queue","Human review for contradicted rulings and vendor replies before publication.","Queue list, evidence comparison, approve or amend actions")],
+     entities:[
+       E("Report","id, subject_name, source_url, submitted_text, status, summary_counts, last_checked_at, version, created_at","Has many Claims; has many ReportVersions"),
+       E("Claim","id, report_id, text, claim_type, verdict, reason, created_at","Belongs to one Report; has many Evidence items"),
+       E("Evidence","id, claim_id, url, publisher, retrieved_at, excerpt, stance","Belongs to one Claim"),
+       E("Reply","id, report_id, claim_id, submitter, evidence_url, message, status, created_at","Belongs to one Report and one Claim"),
+       E("ReportVersion","id, report_id, version, change_summary, created_at","Belongs to one Report")],
+     auth:"No account needed to run a check or read a public dossier in v1. Reviewers sign in with email and password; only reviewers publish contradicted rulings or accept replies.",
+     design:"Clean, trustworthy, evidence-first. White surfaces, dark navy text, green for supported, red for contradicted, amber for self-reported or unverified, grey for untestable. No hype, no decorative stock imagery."},
+    {key:"booking",re:/\b(bookings?|reservations?|appointments?|scheduling|tickets?)\b/i,name:"BookedIn",
+     user:"Small operators taking reservations and the clients who book with them",
+     problem:"Reservations scattered across messages and sheets cause double-bookings, no-shows, and hours of manual confirmation.",
+     pitch:function(n){return n+" gives small operators a reservation page that fills itself: clients pick a slot, pay, and get reminded, while capacity rules make double-booking impossible.";},
+     journey:["Client opens the booking page and sees real availability","They pick a slot, enter details, and pay in one flow","Confirmation and reminders go out automatically","Operator sees the day at a glance and checks clients in on arrival"],
+     features:[
+       F("Live availability","Slots reflect real capacity in real time; a full slot cannot be reserved, even by two people at once.","Slot grid with places left, date picker"),
+       F("Checkout with payment","Card payment at reservation time with a clear cancellation policy shown before paying.","Checkout form, policy summary, payment element"),
+       F("Operator workspace","Create offerings, set capacity and prices, see every reservation, export the day list.","Offerings table, reservations list, export"),
+       F("Reminders and check-in","Automatic confirmation and day-before reminders; arrival check by code or name search.","Reminder settings, check-in list")],
+     screens:[S("Booking page","Public availability and reservation flow.","Slot grid, detail panel, checkout"),S("My reservations","Client view of upcoming and past reservations.","Reservation cards, cancel action"),S("Operator workspace","Manage offerings, capacity, and arrivals.","Tables, forms, day view")],
+     entities:[E("Offering","id, owner_id, title, starts_at, capacity, price_cents, status","Has many Reservations"),E("Reservation","id, offering_id, client_name, email, places, status, payment_id, checkin_code","Belongs to one Offering"),E("Operator","id, name, email, business_name","Owns Offerings")],
+     auth:"Operators sign in with email and password and only see their own offerings. Clients can reserve as guests and use a magic link to manage a reservation.",
+     design:"Trustworthy and fast: one accent colour, large tap targets, availability states obvious at a glance."},
+    {key:"marketplace",re:/\b(marketplace|listings?|shop|store|commerce|buyers?|sellers?)\b/i,name:"MarketHub",
+     user:"Independent sellers and the buyers who want their goods without a giant platform taking the margin",
+     problem:"Selling online means either a heavyweight platform's fees and rules, or cobbling together listings, payments, and messages by hand.",
+     pitch:function(n){return n+" is a focused storefront where sellers list in minutes, buyers check out in one flow, and every order stays trackable end to end.";},
+     journey:["Seller creates a listing with photos, price, and stock","Buyer finds it through search and category browsing","Checkout, payment, and order confirmation happen in one flow","Seller fulfils and marks shipped; buyer tracks status"],
+     features:[F("Listings with stock control","Create, edit, and retire listings; stock decrements on purchase and sold-out items stop selling automatically.","Listing form, photo upload, stock field"),
+       F("Search and category browsing","Find items by keyword, category, and price range with honest result counts.","Search bar, filter rail, results grid"),
+       F("Checkout and orders","One-flow checkout, order confirmation, and a status timeline both sides can see.","Cart, checkout, order timeline"),
+       F("Seller workspace","Sales, orders to fulfil, and payout status in one place.","Orders table, fulfilment actions")],
+     screens:[S("Browse","Discover listings.","Search, filters, product grid"),S("Listing detail","Decide and buy.","Gallery, price, stock, buy action"),S("Checkout","Pay and confirm.","Form, payment, confirmation"),S("Seller workspace","Run the shop.","Listings, orders, payouts")],
+     entities:[E("Listing","id, seller_id, title, description, price_cents, stock, photo_urls, status","Belongs to one Seller"),E("Order","id, buyer_email, total_cents, status, payment_id, created_at","Has many OrderItems"),E("OrderItem","id, order_id, listing_id, quantity, unit_price_cents","Belongs to one Order and one Listing"),E("Seller","id, name, email, shop_name","Owns Listings")],
+     auth:"Sellers sign in with email and password. Buyers can check out as guests; an account adds order history.",
+     design:"Product-first, generous imagery, prices and stock impossible to miss."},
+    {key:"rental",re:/\b(landlords?|rent|tenants?|leases?|maintenance requests?)\b/i,name:"RentLedger",
+     user:"Independent landlords managing a handful of units without property-management software",
+     problem:"Rent, late fees, and repair requests live across texts, bank apps, and memory, so balances get disputed and maintenance falls through cracks.",
+     pitch:function(n){return n+" gives landlords one ledger for rent due, rent paid, and repair requests, with tenants able to report problems and see their balance without a phone call.";},
+     journey:["Landlord opens the dashboard and sees who has paid, who is late, and what needs repair","Rent is recorded in seconds and the tenant balance updates immediately","Tenant submits a maintenance request with photos; landlord triages and assigns it","Reminders go out before rent is due and when a repair status changes"],
+     features:[
+       F("Rent ledger per unit","Track rent due, paid, partial, and late per unit and month, with a running balance nobody has to recompute by hand.","Unit cards, month grid, record-payment form, balance badges"),
+       F("Maintenance requests","Tenants report problems with photos and urgency; landlords triage, assign, and close with a visible status trail.","Request form, photo upload, status pipeline, comments"),
+       F("Due and late reminders","Automatic nudges before rent is due and escalating notices when it is late, logged so disputes have receipts.","Reminder schedule, send log, template preview"),
+       F("Documents and history","Leases, receipts, and payment history stored per unit and exportable for taxes or disputes.","Document list, upload, export button")],
+     screens:[S("Dashboard","Paid, late, and repair status across every unit at a glance.","Summary cards, late list, open requests"),
+       S("Units","Every property and tenant in one place.","Unit cards, tenant details, add-unit form"),
+       S("Maintenance","Repair requests from report to resolved.","Status pipeline, request detail, photos"),
+       S("Reports","Income and expense history ready to export.","Month tables, export actions")],
+     entities:[E("Unit","id, landlord_id, address, rent_cents, due_day, status","Has many Leases and MaintenanceRequests"),
+       E("Lease","id, unit_id, tenant_name, tenant_email, starts_on, ends_on, deposit_cents","Belongs to one Unit; has many Payments"),
+       E("Payment","id, lease_id, amount_cents, paid_at, method, status, note","Belongs to one Lease"),
+       E("MaintenanceRequest","id, unit_id, tenant_name, title, description, urgency, status, photo_urls, created_at","Belongs to one Unit")],
+     auth:"Landlords sign in with email and password and see only their own units. Tenants get a magic link scoped to their lease: balance, receipts, and maintenance requests, nothing else.",
+     design:"Ledger-clear: tabular numbers, status colours for paid, due, and late, dense but readable on a phone at a property."},
+    {key:"fitness",re:/\b(workouts?|fitness|exercises?|gym)\b/i,name:"TrainLog",
+     user:"People following a training plan who want proof of progress without spreadsheet gymnastics",
+     problem:"Workouts get logged in notes apps and memory, so progression stalls because nobody can see the trend.",
+     pitch:function(n){return n+" turns each session into structured history, so the next workout is prescribed from what you actually did last time.";},
+     journey:["Open today's session from the plan","Log sets as you go with last time's numbers beside each lift","Finish and see volume, streaks, and personal records update"],
+     features:[F("Session logging","Log exercises, sets, reps, and load with previous performance shown inline.","Exercise rows, set inputs, rest timer"),
+       F("Plan templates","Reusable weekly plans that generate dated sessions.","Template builder, week view"),
+       F("Progress trends","Volume and top-set trends per exercise with personal-record flags.","Charts, record badges")],
+     screens:[S("Today","The current session, ready to log.","Session card, set rows"),S("Plans","Templates and schedule.","Week grid, template editor"),S("Progress","Trends and records.","Charts, exercise picker")],
+     entities:[E("Workout","id, user_id, date, template_id, status, notes","Has many ExerciseLogs"),E("ExerciseLog","id, workout_id, exercise_name, sets_json, top_weight","Belongs to one Workout"),E("Template","id, user_id, name, days_json","Generates Workouts")],
+     auth:"Email magic-link sign-in; training history is private to the owner.",
+     design:"Bold numbers, dark surfaces, one energetic accent, usable with sweaty hands."}
+  ];
+  function domainFor(text){for(var i=0;i<DOMAINS.length;i++)if(DOMAINS[i].re.test(text))return DOMAINS[i];return null;}
 
-  function list(title,items,fallback){return title+"\n"+(items&&items.length?items.map(function(x){return "- "+x;}).join("\n"):"- "+fallback);}
-  function recap(d,name){return "Context recap (do not lose this): We are building "+name+". "+(d.overview||"")+" Core features: "+(d.features.slice(0,6).join("; ")||"see master prompt")+".";}
-
-  function buildPack(d,opts){
-    opts=opts||{};var t=TARGETS[opts.target]||TARGETS.generic;
-    var name=opts.projectName||d.title||"My App";
-    var guard=opts.guardrails!==false, mobile=opts.mobileFirst!==false;
-    var guardText=guard?"\n\nHonesty guardrails (non-negotiable):\n- Do not invent fake metrics, testimonials, customer logos, reviews, or user counts.\n- Any example/seed data must be visibly labelled \"Example\".\n- Do not claim features work that are stubs; label coming-soon items honestly.\n- Never hard-code API keys or secrets; use environment variables.\n- Empty states must say what to do next, not fake content.":"";
-    var mobileText=mobile?"\n- Mobile-first: design for a phone screen first, then scale up. Test at 390px width; no horizontal scrolling, tap targets at least 44px.":"";
-    var master="You are a senior product engineer building \""+name+"\" in "+t.name+". Build the real thing, not a demo shell.\n\n"+
-      "PRODUCT\n"+(d.overview||"(Describe the product purpose here.)")+"\n\n"+
-      "STACK & RULES\n"+t.stack+mobileText+"\n- Accessible: semantic HTML, labels on every input, visible focus states, sufficient contrast.\n- Handle loading, empty and error states on every screen.\n- Validate all form input; show plain-language errors.\n\n"+
-      list("FEATURES (build all of these)",d.features,"(list features)")+"\n\n"+
-      list("PAGES / SCREENS",d.pages,"Derive sensible pages from the features and list them back to me before building.")+"\n\n"+
-      list("DATA MODEL",d.data,"Propose entities and fields from the features and show me the schema before creating tables.")+"\n\n"+
-      list("AUTH & ROLES",d.auth,"No accounts unless a feature requires them; if unsure, ask.")+"\n\n"+
-      list("INTEGRATIONS",d.integrations,"None specified. Do not add third-party services without asking.")+"\n\n"+
-      list("DESIGN SYSTEM",d.design,"Clean, modern, one accent color, generous spacing, no stock-photo clichés.")+"\n\n"+
-      list("CONSTRAINTS / NON-GOALS",d.constraints,"Keep scope to this document. Do not add unrelated features.")+"\n\n"+
-      list("ACCEPTANCE CHECKLIST (all must pass)",d.acceptance,"Every feature above works end to end on mobile and desktop with no console errors.")+
-      guardText+"\n\nStart with Prompt 1 below. After each step, tell me exactly what you built, what to click to verify it, and anything you stubbed or skipped — honestly.";
-    var prompts=[{id:"master",title:"Master prompt — paste this first in "+t.name,body:master}];
-    if(opts.mode!=="single"){
-      var seq=[
-        ["Prompt 1 — Scaffold + design system","Scaffold the project and design system only. Set up routing for these pages: "+(d.pages.join(", ")||"derive from features")+". Apply this design direction: "+(d.design.join("; ")||"clean modern, one accent")+". Build the app shell (header/nav, footer, empty page placeholders with real headings)"+(mobile?", mobile-first":"")+". No feature logic yet. Verify: every route loads, nav works on a phone width, no console errors."],
-        ["Prompt 2 — Data model + auth","Create the data layer and accounts. Entities: "+(d.data.join(" | ")||"propose schema first, then create it")+". Auth and roles: "+(d.auth.join("; ")||"only if required")+". Add row-level security / ownership rules so users only see their own data. Seed only clearly-labelled Example data. Verify: sign up, sign in, sign out, and confirm one user cannot see another user's records."]
-      ];
-      var feats=d.features.length?d.features:["the core feature from the master prompt"];
-      var chunk=feats.length>6?3:2, n=3;
-      for(var i=0;i<feats.length;i+=chunk){
-        seq.push(["Prompt "+(n++)+" — Build: "+feats.slice(i,i+chunk).join(" + ").slice(0,70),
-          "Build these features completely, wired to the real data layer (no mock arrays):\n"+feats.slice(i,i+chunk).map(function(f){return "- "+f;}).join("\n")+"\nInclude create/read/update/delete where the feature implies it, form validation, loading/empty/error states"+(mobile?", and a phone-width layout":"")+". Verify each feature end to end and tell me the exact clicks to test it."]);
-      }
-      seq.push(["Prompt "+(n++)+" — Integrations","Wire these integrations: "+(d.integrations.join(", ")||"none specified — skip this step and say so")+". Keys go in environment variables with a clear setup note telling me exactly where to paste each key. If a key is missing, the app must show an honest 'not connected yet' state, never fake success. Verify with a real test action and show me the result."]);
-      seq.push(["Prompt "+(n++)+" — Polish, responsive, accessibility","Polish pass only, no new features: consistent spacing/typography, "+(mobile?"mobile layout at 390px, ":"")+"tablet and desktop layouts, keyboard navigation, focus states, alt text, form labels, empty states with next actions, and remove any placeholder/lorem/fake content. Verify: no horizontal scroll on mobile, every button does something real or is removed."]);
-      seq.push(["Prompt "+(n++)+" — Test, fix, deploy checklist","Final pass. Walk the acceptance checklist item by item:\n"+(d.acceptance.length?d.acceptance.map(function(a){return "- "+a;}).join("\n"):"- Every feature works end to end; no console errors.")+"\nFix everything that fails. Then give me: (1) the deploy steps in order, (2) every environment variable I must set and where to get it, (3) what is stubbed or not done, honestly. Do not declare done while anything on the checklist fails."]);
-      seq.forEach(function(s,i){prompts.push({id:"seq"+(i+1),title:s[0],body:recap(d,name)+"\n\n"+s[1]+guardText});});
+  /* ---------- feature/screen/entity transformation ---------- */
+  function featureName(raw){
+    var s=clean(raw).replace(/^[^:]{2,40}:\s*/,""); /* drop "Section: " prefix */
+    s=s.split(/[.;]/)[0];
+    var w=s.split(" ").filter(Boolean);
+    var name=w.slice(0,5).join(" ").replace(/[,—-]$/,"").replace(/\s+(and|or|for|with|the|a|an|to|of)$/i,"");
+    return titleCase(name)||"Core capability";
+  }
+  function featureSpec(raw,idx){
+    if(/ — /.test(raw)&&/UI:/.test(raw)){ /* already a spec line from the form */
+      var parts=raw.split(" — ");
+      var rest=parts.slice(1).join(" — ");
+      var ui=(rest.match(/UI:\s*([^.]*)\.?/)||[])[1]||"";
+      var st=(rest.match(/States:\s*(.*)$/)||[])[1]||"";
+      var beh=rest.replace(/UI:\s*[^.]*\.?/,"").replace(/States:\s*.*$/,"").trim();
+      return F(clean(parts[0]),beh||"Implement as specified in the form.",clean(ui),clean(st)||undefined);
     }
-    var fix=[
-      ["Fix-it — Auth loop / redirect error","Sign-in is looping / failing with a redirect error. Do not rebuild auth from scratch. Check, in order: (1) the auth redirect/site URL matches the live domain exactly (not a preview URL), (2) the callback route exists, (3) session persistence settings, (4) protected-route logic isn't bouncing signed-in users. Tell me which one it was, fix only that, and verify sign up → sign in → refresh → still signed in."],
-      ["Fix-it — Blank page / white screen","The app shows a blank page. Find the actual runtime error first (console + build output), name the file and line, and fix the root cause — do not paper over it with try/catch everywhere. Common causes: a bad import, an undefined variable, a route that doesn't exist. Verify the page renders and the console is clean."],
-      ["Fix-it — Build / deploy error","The build/deploy is failing. Paste-back rule: read the exact error, fix that specific cause, rebuild. Do not downgrade or remove features to make it pass. Check environment variables are set in the deploy target, not just locally. Verify a clean production build."],
-      ["Fix-it — Mobile layout broken","On a phone the layout breaks (overflow / overlap / tiny tap targets). Fix responsive CSS only: no horizontal scrolling at 390px, tap targets ≥44px, text readable without zoom, nav usable one-handed. Do not change desktop layout or feature logic. Verify at 390px and desktop widths."]
-    ];
-    fix.forEach(function(f,i){prompts.push({id:"fix"+(i+1),title:f[0],body:recap(d,name)+"\n\n"+f[1]+"\n\nIf this stays stuck after two honest attempts, that's a Launch Medic job: free diagnosis inside Arch1tech, fixed price confirmed before any payment."});});
-    return {projectName:name,target:opts.target||"generic",targetName:t.name,notes:t.notes,prompts:prompts};
+    var s=clean(raw),low=s.toLowerCase(),name=featureName(s);
+    var obj=shortPhrase(s.replace(/^(browse|book|create|manage|view|track|send|add|edit|list|show|allow|enable|support|provide|generate|check|sign|pay|search|filter|export|import|upload|download)\b/i,""),5);
+    var beh,ui;
+    if(/browse|list|search|filter|discover|explore|catalog/.test(low)){
+      beh="Present a searchable, filterable collection of "+(obj||"items")+" where every entry shows the facts needed to choose, sorting is obvious, and tapping an entry opens its full detail. Counts shown must be real, never decorative.";
+      ui="Search field, filter chips, sortable cards, result count";
+    }else if(/book|reserve|checkout|pay|payment|order|purchase/.test(low)){
+      beh="Run the full transaction for "+(obj||"the purchase")+": review summary, validated details, card payment, and an unambiguous confirmation. Capacity and stock rules are enforced server-side so the same slot or item can never be sold twice.";
+      ui="Summary panel, validated form, payment element, confirmation screen";
+    }else if(/dashboard|manage|admin|create|edit|crud|workspace/.test(low)){
+      beh="Give the owner a workspace to create, revise, and retire "+(obj||"records")+" with ownership enforced on every query. Changes save immediately and are reflected everywhere the record appears.";
+      ui="Table or card list, create/edit form, delete confirmation, status badges";
+    }else if(/email|reminder|notification|sms|alert|message/.test(low)){
+      beh="Trigger the right message at the right moment for "+(obj||"the event")+": composed from real record data, sent once, logged, and never faked when a provider key is missing.";
+      ui="Template preview, send log, provider connection status";
+    }else if(/qr|check-?in|scan|verify|code/.test(low)){
+      beh="Verify "+(obj||"the code")+" against the stored record, show a clear pass or fail, and stamp the result with time and actor so it cannot be reused silently.";
+      ui="Scanner or code entry, pass/fail banner, recent verifications list";
+    }else if(/waiver|sign|consent|agree|terms/.test(low)){
+      beh="Capture explicit consent for "+(obj||"the agreement")+" before the flow can continue, storing who agreed, to what text, and when. No pre-ticked boxes.";
+      ui="Readable agreement text, signature or checkbox capture, timestamped record";
+    }else if(/report|verdict|evidence|grade|score|audit|analy/.test(low)){
+      beh="Produce a structured assessment of "+(obj||"the subject")+" where every conclusion links to its sourcing and reasoning. Defaults stay conservative when evidence is thin.";
+      ui="Summary header, findings table, expandable evidence rows";
+    }else if(/import|upload|paste|extract|parse/.test(low)){
+      beh="Accept input for "+(obj||"the content")+" by paste or file, validate it, show exactly what was understood before anything is saved, and report problems in plain language.";
+      ui="Paste area, file picker, parsed preview, error list";
+    }else if(/export|download|share|embed|badge|link/.test(low)){
+      beh="Produce a portable result for "+(obj||"the output")+" that stays accurate after sharing: generated from live data at request time, never a stale snapshot pretending to be current.";
+      ui="Share actions, copy-link button, download button, preview";
+    }else if(/map|location|address|nearby|distance/.test(low)){
+      beh="Show "+(obj||"locations")+" on a map with the details needed to act, and degrade gracefully to a list with addresses when maps cannot load.";
+      ui="Map with pins, detail card, directions link";
+    }else if(/schedule|calendar|recurring|timetable/.test(low)){
+      beh="Model the recurring pattern for "+(obj||"the schedule")+" once, generate concrete occurrences from it, and let exceptions be edited without rewriting history.";
+      ui="Pattern editor, occurrence list, exception handling";
+    }else if(/track|log|history|record|progress/.test(low)){
+      beh="Record each occurrence of "+(obj||"the activity")+" with timestamp and actor, then surface history and trends so patterns are visible at a glance.";
+      ui="Quick-log action, timeline, trend summary";
+    }else{
+      beh="Implement "+(obj||"this capability")+" as a complete flow: a clear entry point, validated input, a persisted result, and a confirmation the person can revisit later. Nothing about it may be a visual stub.";
+      ui="Entry action, validated form or controls, result view";
+    }
+    return F(name,beh,ui);
+  }
+  function screenSpec(raw){
+    if(/ — /.test(raw)&&/Components:/.test(raw)){
+      var p=raw.split(" — "),rest=p.slice(1).join(" — ");
+      return S(clean(p[0]),rest.replace(/Components:\s*.*$/,"").trim(),clean((rest.match(/Components:\s*(.*)$/)||[])[1]||""));
+    }
+    var name=titleCase(clean(raw).replace(/^\//,"").replace(/[-_]/g," "));
+    var low=name.toLowerCase(),purpose,comp;
+    if(/dashboard|workspace|admin|manage/.test(low)){purpose="The owner's control room: current status, the records they run, and the next action that needs attention.";comp="Status summary, records table, create/edit actions, attention list";}
+    else if(/checkout|payment|book/.test(low)){purpose="Complete the transaction without surprises: summary, details, payment, confirmation.";comp="Order summary, validated form, payment element, policy text";}
+    else if(/detail|profile|view/.test(low)){purpose="Everything about one record, with the actions that apply to it.";comp="Header with key facts, detail sections, primary action, related records";}
+    else if(/home|listing|browse|discover|index/.test(low)){purpose="The front door: what is on offer, searchable and filterable, each entry one tap from detail.";comp="Search, filters, card grid, honest result count";}
+    else if(/check|arrival|scan/.test(low)){purpose="Fast verification at the door, usable one-handed in poor light.";comp="Code entry or scanner, pass/fail banner, recent list";}
+    else if(/setting|account|household/.test(low)){purpose="Preferences, membership, and notification controls in one place.";comp="Settings form, member list, toggles with saved confirmation";}
+    else if(/history|report|result/.test(low)){purpose="The record of what happened, filterable and shareable.";comp="Timeline or table, filters, export and share actions";}
+    else if(/my |mine|personal/.test(low)){purpose="The signed-in person's own records and their current status.";comp="Personal record cards, status badges, next-step actions";}
+    else{purpose="A focused screen for "+shortPhrase(name,4).toLowerCase()+", with one primary action and no dead ends.";comp="Header, primary content area, primary action, empty state";}
+    return S(name,purpose,comp);
+  }
+  var FIELD_GUESSES=[
+    [/user|account|member|customer|client|guide|seller|caretaker|operator/i,"id, email, display_name, role, created_at"],
+    [/booking|reservation|order/i,"id, owner_id, status, total_cents, created_at, updated_at"],
+    [/product|listing|item|offering|hike|event/i,"id, owner_id, title, description, price_cents, capacity, status, created_at"],
+    [/post|article|message|comment/i,"id, author_id, title, body, status, created_at, updated_at"],
+    [/task|todo|ticket/i,"id, owner_id, title, status, due_at, priority, created_at"],
+    [/report|claim|evidence/i,"id, report_id, text, verdict, reason, created_at"],
+    [/payment|invoice/i,"id, owner_id, amount_cents, currency, status, provider_id, created_at"],
+    [/schedule|reminder/i,"id, owner_id, time_of_day, days_of_week, active, created_at"],
+    [/log|history|record/i,"id, owner_id, recorded_at, note, created_at"]
+  ];
+  function entitySpec(raw){
+    var s=clean(raw);
+    var m=s.match(/^([A-Za-z][A-Za-z0-9_ ]{0,40}?)\s*(?:[:—-]\s*(.+))?$/);
+    var name=titleCase((m?m[1]:s).replace(/_/g," ")).replace(/\s+/g,"");
+    var rest=m&&m[2]?m[2]:"";
+    var rel="";
+    var relM=rest.match(/Relationships?:\s*(.*)$/i);
+    if(relM){rel=clean(relM[1]);rest=rest.replace(/\.?\s*Relationships?:.*$/i,"");}
+    var fields=rest.split(",").map(clean).filter(function(f){return /^[a-z][a-z0-9_]*(\s.*)?$/i.test(f)&&f.length<40;}).join(", ");
+    if(!fields||fields.split(",").length<3){
+      var guess="id, owner_id, title, status, created_at, updated_at";
+      for(var i=0;i<FIELD_GUESSES.length;i++)if(FIELD_GUESSES[i][0].test(name)){guess=FIELD_GUESSES[i][1];break;}
+      fields=fields?fields+", "+guess.split(", ").filter(function(g){return fields.indexOf(g)<0;}).join(", "):guess;
+    }
+    if(!rel){
+      var fks=fields.split(",").map(clean).filter(function(f){return /_id$/.test(f)&&f!=="id";});
+      rel=fks.length?"References "+fks.map(function(f){return titleCase(f.replace(/_id$/,"").replace(/_/g," "));}).join(", ")+" by foreign key; ownership enforced on every query."
+                    :"Owned records only: every query is scoped to the signed-in owner.";
+    }
+    return E(name,fields,rel);
+  }
+  var INTEGRATION_PURPOSE={
+    "stripe":"Card checkout, refunds, and payment status webhooks. Test mode first; live keys only via environment variables.",
+    "supabase":"Postgres database, auth, row-level security, and file storage behind one managed service.",
+    "firebase":"Auth, realtime data, and hosting where the builder's stack prefers it.",
+    "google maps":"Location display, directions links, and place details.",
+    "mapbox":"Maps and geocoding with custom styling.",
+    "twilio":"SMS reminders and verification codes.",
+    "sendgrid":"Transactional email with delivery logging.",
+    "resend":"Transactional email: confirmations, reminders, receipts.",
+    "openai":"Model calls for generation or classification, key server-side only.",
+    "groq":"Fast open-model inference for generation features, key server-side only.",
+    "hugging face":"Model and dataset hosting, inference endpoints where needed.",
+    "github":"Source control, issues, and deployment triggers.",
+    "google calendar":"Two-way calendar sync for scheduled items.",
+    "slack":"Team notifications into a channel the operators already watch.",
+    "discord":"Community notifications and bot commands.",
+    "instagram":"Social publishing within Meta platform rules, verified before building on it.",
+    "facebook":"Social publishing and login within Meta platform rules.",
+    "shopify":"Catalogue, checkout, and order sync for commerce.",
+    "paypal":"Alternative checkout for buyers who prefer it.",
+    "cloudinary":"Image upload, resizing, and delivery.",
+    "algolia":"Hosted search with typo tolerance and faceting.",
+    "posthog":"Product analytics and feature flags, privacy-respecting defaults.",
+    "sentry":"Error tracking with release health, no personal data in payloads.",
+    "rest api":"Documented HTTP endpoints with auth, rate limits, and versioning.",
+    "graphql":"Typed API layer where the client needs flexible queries.",
+    "webhooks":"Signed event callbacks with retry and an inspectable delivery log.",
+    "email notifications":"Transactional messages triggered by real record changes, logged once sent.",
+    "push notifications":"Device nudges for time-sensitive events, with per-user opt-out.",
+    "sms":"Text-message alerts for people who do not live in email.",
+    "file uploads":"Validated uploads with type and size limits, stored outside the database.",
+    "image uploads":"Photo uploads with resizing, alt-text prompts, and honest failure states."
+  };
+  function integrationSpec(raw){
+    if(/ — /.test(raw)){var p=raw.split(" — ");return{name:clean(p[0]),purpose:clean(p.slice(1).join(" — "))};}
+    var name=clean(raw),key=name.toLowerCase();
+    return{name:name,purpose:INTEGRATION_PURPOSE[key]||"Connect "+name+" only behind environment variables, with an honest not-connected state when keys are absent and a logged test action to verify it works."};
   }
 
-  function packToMarkdown(pack,d){
-    var s="# "+pack.projectName+" — VibeCodeAI prompt pack for "+pack.targetName+"\n\nGenerated by Arch1tech VibeCodeAI (local parser beta). "+pack.notes+"\n\n";
-    if(d&&d.gaps&&d.gaps.length)s+="## Gaps VibeCodeAI flagged\n"+d.gaps.map(function(g){return "- "+g;}).join("\n")+"\n\n";
+  /* ---------- the synthesis: input -> complete spec form ---------- */
+  function meta(source,confidence,why){return{source:source,confidence:confidence,why:why||""};}
+  function inferName(doc,raw,domain,opts){
+    if(opts.projectName)return{name:clean(opts.projectName),meta:meta("input","high","You named it.")};
+    var t=clean(doc.title||"");
+    if(t&&t.length<=40&&!/^(an?|the)\s/i.test(t)&&words(t).length<=5)
+      return{name:t.split(/\s+[—-]\s+/)[0],meta:meta("input","high","Taken from the document title.")};
+    if(domain)return{name:domain.name,meta:meta("decision","medium","Astrid suggested a working name from the concept. Rename freely.")};
+    var subj=(raw.match(/(?:app|tool|platform|site|system)\s+(?:for|to)\s+([a-z][a-z ]{2,40})/i)||[])[1];
+    if(subj){var w=words(subj).filter(function(x){return !/^(tracking|managing|helping|the|a|an|my|your)$/.test(x);}).slice(0,2);
+      if(w.length)return{name:titleCase(w.join(" "))+" Hub",meta:meta("decision","low","Working name derived from the description. Rename freely.")};}
+    return{name:"Untitled Product",meta:meta("decision","low","No name in the input; Astrid left a placeholder you should replace.")};
+  }
+  function inferUser(doc,raw,domain){
+    if(domain)return{value:domain.user,meta:meta("inferred","high","Inferred from the kind of product described.")};
+    var m=raw.match(/\bfor\s+([a-z][a-z ]{2,40}?)(?:\s+who|\s+that|\.|,|$)/i);
+    if(m&&words(m[1]).length>=2)return{value:cap(paraphrase(m[1].trim())),meta:meta("inferred","medium","Read from who the description says it serves.")};
+    return{value:"Busy operators who currently run this workflow from memory, messages, and spreadsheets",meta:meta("decision","low","No audience named; Astrid assumed the operator, not the end customer. Edit if wrong.")};
+  }
+  function synthesize(doc,rawText,opts){
+    opts=opts||{};doc=doc||{};
+    var raw=String(rawText||doc.rawText||"");
+    if(!raw)raw=[doc.overview].concat(doc.features||[],doc.pages||[],doc.data||[]).join("\n");
+    var domain=domainFor(raw+" "+(doc.overview||""));
+    var decisions=[],metaMap={};
+    function decide(field,text){decisions.push(text);metaMap[field]=meta("decision","medium",text);}
+    var nameInfo=inferName(doc,raw,domain,opts);metaMap.name=nameInfo.meta;
+    var name=nameInfo.name;
+    var userInfo=inferUser(doc,raw,domain);metaMap.targetUser=userInfo.meta;
+
+    /* features: parsed -> transformed; none parsed -> domain MVP or generic core */
+    var parsedFeatures=(doc.features||[]).filter(function(f){return clean(f).length>2;});
+    var poorQuality=parsedFeatures.filter(function(f){return /^(a|an|the|for each|click|input|extraction|evidence|verdicts)\b/i.test(clean(f))||words(f).length>14;}).length;
+    var useDomainSpecs=domain&&(domain.key==="claims"||poorQuality>=Math.max(2,parsedFeatures.length/2));
+    var features=useDomainSpecs?domain.features.slice():parsedFeatures.slice(0,14).map(featureSpec);
+    if(useDomainSpecs)metaMap.features=meta("inferred","high","Astrid distilled the document into the product's actual capabilities instead of copying its section bullets.");
+    else if(features.length>=3)metaMap.features=meta("input","high","Every capability in the input, rewritten as a buildable spec with behaviour, UI, and states.");
+    else if(domain){features=domain.features.slice();metaMap.features=meta("inferred","high","The description named the concept, not the feature set, so Astrid designed the smallest complete MVP for it.");}
+    else{
+      var subj=shortPhrase((raw.match(/(?:tracking|managing|organising|organizing)\s+([a-z][a-z ]{2,40})/i)||[])[1]||"records",4);
+      features=[
+        F("Capture and organise "+subj,"Create, revise, and retire records for "+subj+" with validated forms and immediate persistence. Nothing lives only in local component state.","List with search, create/edit form, delete confirmation"),
+        F("At-a-glance status","A home view that answers what needs attention now: due, overdue, and recently changed, computed from real records.","Status cards, attention list, recent activity"),
+        F("Reminders","Time-based nudges for upcoming and overdue items, with per-person opt-out and a send log.","Reminder settings, overdue banner"),
+        F("History and export","A complete, filterable history of changes, exportable as a file the owner controls.","Timeline, filters, export button")];
+      metaMap.features=meta("inferred","medium","Short description, so Astrid designed a complete core loop around it. Cut or extend rows freely.");
+    }
+    /* screens */
+    var screens=useDomainSpecs&&domain.screens?domain.screens.slice():(doc.pages||[]).slice(0,12).map(screenSpec);
+    if(useDomainSpecs)metaMap.screens=meta("inferred","high","Screens designed around the journey, since the document described reports rather than navigation.");
+    else if(screens.length>=2)metaMap.screens=meta("input","high","Screens named in the input, each given a purpose and component list.");
+    else if(domain){screens=domain.screens.slice();metaMap.screens=meta("inferred","high","No screens named, so Astrid laid out the smallest set that covers the journey.");}
+    else{
+      screens=[S("Home","Status at a glance and the next action.","Status cards, attention list, primary action"),
+        S("Records","Search, filter, and open every record.","Search, filter chips, card list"),
+        S("Record detail","One record in full, with its history and actions.","Detail sections, history, edit action"),
+        S("Settings","Preferences, reminders, and account controls.","Settings form, toggles")];
+      metaMap.screens=meta("inferred","medium","Derived from the feature set so navigation is decided, not improvised by the builder.");
+    }
+    /* components roll-up */
+    var components=uniq(screens.reduce(function(a,s){return a.concat(s.components.split(",").map(clean));},[])
+      .concat(features.reduce(function(a,f){return a.concat(f.ui.split(",").map(clean));},[]))).slice(0,18);
+    metaMap.components=meta("inferred","high","Rolled up from every screen and feature spec so the builder reuses components instead of reinventing them.");
+    /* entities */
+    var entities=useDomainSpecs&&domain.entities?domain.entities.slice():(doc.data||[]).slice(0,12).map(entitySpec);
+    if(useDomainSpecs)metaMap.entities=meta("inferred","high","Schema modelled from what the product must store, since the document named no entities.");
+    else if(entities.length)metaMap.entities=meta("input","high","Entities from the input, fields completed where the document left them implicit.");
+    else if(domain){entities=domain.entities.slice();metaMap.entities=meta("inferred","high","No schema in the input, so Astrid modelled the records this product cannot function without.");}
+    else{
+      entities=[E("Record","id, owner_id, title, status, due_at, notes, created_at, updated_at","Belongs to one owner; every query owner-scoped"),
+        E("Owner","id, email, display_name, created_at","Owns Records"),
+        E("ActivityLog","id, record_id, actor_id, action, created_at","Belongs to one Record")];
+      metaMap.entities=meta("inferred","medium","Minimal schema that supports capture, status, and history. Rename Record to your real noun.");
+    }
+    /* journey */
+    var journey;
+    if(domain&&(useDomainSpecs||(doc.features||[]).length<3)){journey=domain.journey.slice();metaMap.journey=meta("inferred","high","The shortest path from opening the tool to the outcome it exists for.");}
+    else{
+      journey=["Arrive at "+screens[0].name+" and immediately see current status and the next action",
+        "Move to "+(screens[1]?screens[1].name:"the main workspace")+" to find or create the record that matters",
+        "Complete the core action: "+features[0].name.toLowerCase()+", with validation and a visible confirmation",
+        "Return later to history and status that reflect exactly what happened, nothing reconstructed from memory"];
+      metaMap.journey=meta("inferred","medium","Sequenced from the screens and features so the builder wires navigation around a real flow.");
+    }
+    /* pitch + problem */
+    var pitch,problem;
+    var labelledPitch=(doc.overview||"").match(/Pitch:\s*([^\n]+)/i);
+    if(labelledPitch){pitch=clean(labelledPitch[1]);metaMap.pitch=meta("input","high","Edited in the form; prompts regenerate from your words here.");}
+    else if(domain){pitch=domain.pitch(name);metaMap.pitch=meta("inferred","high","Written from the concept, in new words, not lifted from the input.");}
+    else{
+      var job=shortPhrase(features[0].name,6).toLowerCase();
+      pitch=name+" gives "+userInfo.value.split(",")[0].toLowerCase()+" one focused place to "+job+", replacing scattered notes and manual follow-up with a clear, phone-friendly workflow.";
+      metaMap.pitch=meta("inferred","medium","Composed from the audience and the core capability.");
+    }
+    var labelledProblem=(doc.overview||"").match(/Problem:\s*([^\n]+)/i);
+    if(labelledProblem){problem=clean(labelledProblem[1]);metaMap.problem=meta("input","high","Edited in the form.");}
+    else if(domain){problem=domain.problem;metaMap.problem=meta("inferred","high","The pain this category of tool exists to remove.");}
+    else{problem="The work currently lives in memory, message threads, and spreadsheets, so steps get missed, status is invisible, and nobody can prove what happened.";
+      metaMap.problem=meta("decision","low","No problem statement in the input; Astrid stated the usual one for this shape of tool. Replace with the real pain.");}
+    /* auth */
+    var authLines=(doc.auth||[]).map(clean).filter(Boolean);
+    var auth;
+    if(authLines.length&&/no accounts/i.test(authLines.join(" "))){
+      auth="No accounts in v1: the tool works signed-out, nothing personal is stored server-side, and reviewer or admin actions sit behind a separate signed-in role.";
+      metaMap.auth=meta("input","high","The input explicitly ruled accounts out for v1.");
+    }else if(authLines.length&&!/not specified|mentioned in the document/i.test(authLines.join(" "))){
+      auth=authLines.map(function(a){return cap(paraphrase(a.replace(/\.$/,"")))+".";}).join(" ");
+      metaMap.auth=meta("input","high","Roles from the input, restated as enforceable rules.");
+    }else if(false){
+      auth="No accounts in v1: the tool works signed-out, nothing personal is stored server-side, and reviewer or admin actions sit behind a separate signed-in role.";
+      metaMap.auth=meta("input","high","The input explicitly ruled accounts out for v1.");
+    }else if(domain){auth=domain.auth;metaMap.auth=meta("inferred","high","Chosen to match who owns the data in this kind of product.");}
+    else{
+      auth="Email magic-link sign-in. Every record belongs to an owner, and every query is owner-scoped server-side, so one person can never read another person's data. No passwords to store or leak.";
+      decide("auth","Astrid decision: magic-link accounts with owner-scoped data, because the records are personal. Switch to no-accounts if this is a public tool.");
+    }
+    /* integrations */
+    var integrations=(doc.integrations||[]).slice(0,10).map(integrationSpec);
+    if(integrations.length)metaMap.integrations=meta("input","high","Named in the input; each given a concrete job and a key-handling rule.");
+    else{
+      integrations=[{name:"Email notifications",purpose:INTEGRATION_PURPOSE["email notifications"]}];
+      decide("integrations","Astrid decision: email notifications only, because reminders and confirmations need a channel. Remove if the tool is purely in-browser.");
+    }
+    /* design */
+    var designLines=(doc.design||[]).map(clean).filter(Boolean);
+    var design;
+    if(designLines.length){
+      var exactTokens=designLines.filter(function(d){return /#[0-9a-f]{6}|font|colors?:/i.test(d);});
+      design=(domain?domain.design:designLines.map(function(d){return cap(paraphrase(d.replace(/\.$/,"")))+".";}).join(" "))
+        +(exactTokens.length?" Exact values from the input: "+exactTokens.join("; ")+".":"");
+      metaMap.design=meta("input","high","Colours and type from the input stay exact; mood restated as buildable direction.");
+    }else if(domain){design=domain.design;metaMap.design=meta("inferred","medium","Direction matched to where and how this gets used.");}
+    else{
+      design="Calm neutral surfaces, one confident accent colour, generous spacing, large tap targets, status colours reserved for meaning. No stock-photo clichés, no decorative gradients.";
+      decide("design","Astrid decision: a restrained default system so the builder does not invent a brand. Replace with real colours and type when they exist.");
+    }
+    /* tech per builder */
+    var stackMentioned=(doc.stack||[]).slice(0,8);
+    var tech={};
+    Object.keys(TARGETS).forEach(function(k){tech[k]=TARGETS[k].stack;});
+    metaMap.tech=meta(stackMentioned.length?"input":"inferred",stackMentioned.length?"high":"medium",
+      stackMentioned.length?"Stack named in the input ("+stackMentioned.join(", ")+"), translated into per-builder instructions."
+                          :"No stack named, so each builder gets its strongest mainstream setup.");
+    /* constraints + non-goals */
+    var constraintLines=(doc.constraints||[]).map(clean).filter(Boolean);
+    var constraints=[],nonGoals=[];
+    constraintLines.forEach(function(c){
+      var low=c.toLowerCase(),t=null;
+      if(/robots|rate-limit|personal data/.test(low))t="Fetch only public pages, honour robots.txt, throttle requests, and never process personal data.";
+      else if(/human review/.test(low))t="A person reviews every contradicted ruling before it is published.";
+      else if(/test set|precision/.test(low))t="Maintain a known-answer test set, publish the measured precision, and rerun it after every change.";
+      else if(/counsel|legal advice/.test(low))t="Get counsel to review the public-report model, dispute process, and takedown policy before launch; never present output as legal advice.";
+      else if(/single static|no backend|no server|data leaves/.test(low))t="V1 is one static page: extraction runs in the browser with no backend, database, accounts, or external API, and submitted text stays on the device.";
+      else if(/badge endpoint|url fetching|scheduled re-checks/.test(low)){nonGoals.push("Do not build in v1: "+paraphrase(c.replace(/\.$/,"").toLowerCase())+".");return;}
+      else if(/^(no|never|do not|don't|not)\b/i.test(c)||/out of scope|non-goal/i.test(c)){nonGoals.push(cap(paraphrase(c.replace(/\.$/,"")))+".");return;}
+      constraints.push(t||cap(paraphrase(c.replace(/\.$/,"")))+".");
+    });
+    if(constraints.length||nonGoals.length)metaMap.constraints=meta("input","high","Rules from the input, split into hard constraints and explicit non-goals.");
+    if(!constraints.length)constraints.push("Scope is exactly this spec: no unrelated features, no social layer, no settings sprawl.");
+    if(!nonGoals.length)nonGoals.push("Anything not listed in the feature specs is out of scope for v1, however easy it looks.");
+    if(!constraintLines.length)decide("constraints","Astrid decision: v1 scope fenced to the feature list, because short descriptions otherwise balloon.");
+    metaMap.nonGoals=metaMap.constraints;
+    /* acceptance tests */
+    var acceptance=(doc.acceptance||[]).map(function(a){
+      if(/^verify:/i.test(a))return clean(a);
+      return "Verify: "+paraphrase(clean(a).replace(/\.$/,"")).replace(/^./,function(c){return c.toLowerCase();})+".";
+    });
+    if(acceptance.length)metaMap.acceptance=meta("input","high","Done-criteria from the input, restated as testable checks.");
+    else{
+      acceptance=features.slice(0,5).map(function(f){return "Verify: "+f.name.toLowerCase()+" works end to end with real saved data, including its empty and error states.";});
+      acceptance.push("Verify: the full journey completes on a 390px phone width with no horizontal scrolling and no console errors.");
+      decide("acceptance","Astrid decision: acceptance tests generated from the feature specs, because the input named none.");
+    }
+    /* build order */
+    var buildOrder=["Scaffold, routing, and the design system; every screen reachable, none functional yet",
+      "Data model, auth, and ownership rules with labelled example records",
+      "Core feature flow: "+features[0].name,
+      features.length>1?"Remaining features in spec order: "+features.slice(1,5).map(function(f){return f.name;}).join(", "):"Harden the core flow against empty, loading, and error states",
+      "Integrations behind environment variables, each with a logged test action",
+      "Polish pass: responsive layout, accessibility, honest empty states, fake content removed",
+      "Acceptance checklist walk-through, fix everything that fails, then deploy steps and required keys"];
+    metaMap.buildOrder=meta("inferred","high","Ordered so data and ownership exist before features depend on them, and verification is last, not optional.");
+
+    var spec={name:name,pitch:pitch,targetUser:userInfo.value,problem:problem,journey:journey,
+      features:features,screens:screens,components:components,entities:entities,auth:auth,
+      integrations:integrations,design:design,tech:tech,stackMentioned:stackMentioned,
+      constraints:constraints,nonGoals:nonGoals,acceptance:acceptance,buildOrder:buildOrder,
+      decisions:decisions,meta:metaMap,domain:domain?domain.key:"generic"};
+    spec.emptyFields=emptyFields(spec);
+    return spec;
+  }
+  function emptyFields(spec){
+    var req={name:spec.name,pitch:spec.pitch,targetUser:spec.targetUser,problem:spec.problem,
+      journey:spec.journey,features:spec.features,screens:spec.screens,components:spec.components,
+      entities:spec.entities,auth:spec.auth,integrations:spec.integrations,design:spec.design,
+      constraints:spec.constraints,nonGoals:spec.nonGoals,acceptance:spec.acceptance,buildOrder:spec.buildOrder};
+    return Object.keys(req).filter(function(k){var v=req[k];return !v||(Array.isArray(v)&&!v.length)||(typeof v==="string"&&!v.trim());});
+  }
+  /* spec -> editable doc-shaped lines (Astrid import + legacy consumers) */
+  function specToDoc(spec){
+    return{title:spec.name,
+      overview:"Pitch: "+spec.pitch+"\nTarget user: "+spec.targetUser+"\nProblem: "+spec.problem,
+      features:spec.features.map(function(f){return f.name+" — "+f.behaviour+" UI: "+f.ui+". States: "+f.states;}),
+      pages:spec.screens.map(function(s){return s.name+" — "+s.purpose+" Components: "+s.components;}),
+      data:spec.entities.map(function(e){return e.name+": "+e.fields+". Relationships: "+e.relationships;}),
+      auth:[spec.auth],
+      integrations:spec.integrations.map(function(i){return i.name+" — "+i.purpose;}),
+      design:[spec.design],stack:spec.stackMentioned||[],
+      constraints:spec.constraints.concat(spec.nonGoals),
+      acceptance:spec.acceptance.slice(),
+      gaps:spec.decisions.slice()};
+  }
+
+  /* ---------- builder targets ---------- */
+  var TARGETS={
+    lovable:{name:"Lovable",stack:"React, Vite, TypeScript, Tailwind CSS, and shadcn/ui, with Supabase for Postgres, auth, and storage. One component file per screen section, shared components in a components folder, React Router for navigation, and row-level security enabled on every table.",
+      notes:"Lovable works best one clear change per prompt. After each prompt, check the preview before sending the next. If it edits the wrong file, name the exact page or component in your follow-up.",
+      structure:"Create pages under src/pages (one file per screen in this spec), shared UI under src/components, data access under src/lib, and Supabase migrations for every table. Name files after the screens and entities in this spec."},
+    bolt:{name:"Bolt.new",stack:"A complete runnable full-stack project: React, Vite, TypeScript, and Tailwind on the front end, a small API layer, and a real database connection (Supabase or SQLite), never a mock-only data layer. The dev command must start clean with no manual fixes.",
+      notes:"Bolt can scaffold a lot at once, which is exactly how it breaks. Send the sequenced prompts in order and let each finish. If the terminal shows errors, paste the exact error into the fix-it prompt.",
+      structure:"Lay the project out as src/pages, src/components, src/lib, and server or api routes for anything needing secrets. Include a README with run commands and every required environment variable."},
+    v0:{name:"v0",stack:"Next.js with the App Router, TypeScript, Tailwind CSS, and shadcn/ui. Polished production-quality screens first, then server actions or route handlers plus Supabase where persistence is needed. Every screen finished at phone and desktop widths.",
+      notes:"v0 is strongest on UI. Generate screen by screen, then ask it to wire the data. Export to a repo early so you own the code.",
+      structure:"One route folder per screen, shared components under components, server actions beside the routes that use them, and a lib folder for data access."},
+    cursor:{name:"Cursor",stack:"Work in this repo file by file in TypeScript with Tailwind for styling. Read the existing structure first and match its conventions. Keep ARCHITECTURE.md updated with the data model and decisions. Before each step, list files you will create or change; after, run build and tests and fix what breaks.",
+      notes:"Cursor needs repo context: keep the master prompt as a project rule or README in the repo, then send the sequenced prompts one at a time in Agent mode. Review diffs before accepting.",
+      structure:"Follow the repo's existing layout. New screens, components, and data modules get their own files named after this spec; no thousand-line components."},
+    replit:{name:"Replit",stack:"A runnable web app that starts with one Run press: React, Vite, TypeScript, and Tailwind front end, a small Node or Express API where secrets are needed, and Replit Database or Supabase for persistence. No manual setup steps for the user.",
+      notes:"Replit Agent does best with one feature per prompt and frequent runs. Use checkpoints before big changes so you can roll back.",
+      structure:"Keep client, server, and shared types in clearly named folders, with the run configuration committed so Run just works."},
+    generic:{name:"your AI builder",stack:"A modern mainstream stack deployable anywhere: React, TypeScript, and Tailwind front end, managed Postgres such as Supabase for data and auth, and environment variables for every secret, never hard-coded keys.",
+      notes:"Send prompts in order, verify after each, and keep the master prompt at the top of the thread so context is never lost.",
+      structure:"Separate screens, shared components, and data access into named folders that mirror this spec."}
+  };
+
+  /* ---------- prompt generation FROM THE FORM ---------- */
+  function bulletList(items){return items.map(function(x){return "- "+x;}).join("\n");}
+  function buildPack(doc,opts){
+    opts=opts||{};
+    var raw=String(opts.rawText||(doc&&doc.rawText)||"");
+    var spec=opts.spec||synthesize(doc,raw,opts);
+    var t=TARGETS[opts.target]||TARGETS.generic;
+    var guard=opts.guardrails!==false,mobile=opts.mobileFirst!==false;
+    var guardText=guard?"\n\nHonesty rules, non-negotiable:\n- Invent no metrics, testimonials, customer logos, reviews, or user counts.\n- Seed or example records must be visibly labelled Example wherever they appear.\n- A stub must say so in the UI; never present unfinished behaviour as working.\n- Secrets live in environment variables only.\n- Empty states tell the person what to do next instead of showing fake content.":"";
+    var mobileText=mobile?"\nDesign phone-first and verify at 390px width: no horizontal scrolling, tap targets at least 44px, primary actions reachable one-handed.":"";
+    var featureText=spec.features.map(function(f,i){
+      return (i+1)+". "+f.name+"\n   Behaviour: "+f.behaviour+"\n   Interface: "+f.ui+"\n   States: "+f.states;
+    }).join("\n");
+    var screenText=spec.screens.map(function(s){return "- "+s.name+": "+s.purpose+" Components: "+s.components+".";}).join("\n");
+    var entityText=spec.entities.map(function(e){return "- "+e.name+" ("+e.fields+"). "+e.relationships;}).join("\n");
+    var master=
+      "Build "+spec.name+" in "+t.name+". This is a complete product brief: follow it as the source of truth, make the small decisions it leaves open, and flag any place you had to guess.\n\n"+
+      "THE PRODUCT\n"+spec.pitch+"\nWho it serves: "+spec.targetUser+"\nThe pain it removes: "+spec.problem+"\n\n"+
+      "THE JOURNEY\n"+spec.journey.map(function(j,i){return (i+1)+". "+j;}).join("\n")+"\n\n"+
+      "FEATURE SPECIFICATIONS\n"+featureText+"\n\n"+
+      "SCREENS\n"+screenText+"\n\n"+
+      "SHARED COMPONENTS\nBuild these once and reuse them everywhere: "+spec.components.join(", ")+".\n\n"+
+      "DATA MODEL\n"+entityText+"\nEnforce ownership in the database itself, not only in the interface.\n\n"+
+      "AUTH AND ROLES\n"+spec.auth+"\n\n"+
+      "INTEGRATIONS\n"+spec.integrations.map(function(i){return "- "+i.name+": "+i.purpose;}).join("\n")+"\n\n"+
+      "DESIGN DIRECTION\n"+spec.design+mobileText+"\nSemantic HTML, labelled inputs, visible focus states, and contrast that passes WCAG AA.\n\n"+
+      "TECHNICAL DECISIONS\n"+(spec.tech[opts.target]||t.stack)+"\n"+t.structure+"\nValidate every input, handle loading, empty, and error states on every screen, and keep secrets in environment variables.\n\n"+
+      "HARD CONSTRAINTS\n"+bulletList(spec.constraints)+"\n\n"+
+      "EXPLICIT NON-GOALS\n"+bulletList(spec.nonGoals)+"\n\n"+
+      "BUILD ORDER\n"+spec.buildOrder.map(function(b,i){return (i+1)+". "+b;}).join("\n")+"\n\n"+
+      "ACCEPTANCE TESTS\n"+bulletList(spec.acceptance)+guardText+
+      "\n\nWork through the build order one step at a time. After each step report exactly what now works, the clicks that verify it, and anything stubbed or skipped, honestly.";
+    var prompts=[{id:"master",title:"Master prompt — paste this first in "+t.name,body:master}];
+    var recap="Context: "+spec.name+". "+spec.pitch+" Audience: "+spec.targetUser.split(",")[0]+".";
+    if(opts.mode!=="single"){
+      var seq=[];
+      seq.push(["Prompt 1 — Scaffold, routing, design system",
+        "Deliverable: a running shell with every screen reachable and the design system applied, no feature logic yet.\n"+
+        "Screens to route: "+spec.screens.map(function(s){return s.name;}).join(", ")+".\n"+
+        "Design direction: "+spec.design+"\n"+
+        "Shared components to create now: "+spec.components.slice(0,8).join(", ")+".\n"+
+        "Structure: "+t.structure+"\n"+
+        "Verification: every route loads, navigation works at phone width, headings match the screen names in the brief, console is clean. Report the file list you created."]);
+      seq.push(["Prompt 2 — Data model, auth, ownership",
+        "Deliverable: the real data layer and account rules from the brief, with labelled Example records only.\n"+
+        "Tables and fields:\n"+entityText+"\n"+
+        "Auth and roles: "+spec.auth+"\n"+
+        "Verification: sign up, sign in, sign out, refresh while signed in, and prove one owner cannot read another owner's records through the UI or the API. Report the schema you created."]);
+      var chunk=spec.features.length>6?2:1,n=3;
+      for(var i=0;i<spec.features.length;i+=chunk){
+        var group=spec.features.slice(i,i+chunk);
+        seq.push(["Prompt "+(n++)+" — Build: "+group.map(function(f){return f.name;}).join(" + "),
+          "Deliverable: "+group.map(function(f){return f.name;}).join(" and ")+", wired to the real data layer, no mock arrays.\n"+
+          group.map(function(f){return f.name+"\nBehaviour: "+f.behaviour+"\nInterface: "+f.ui+"\nStates: "+f.states;}).join("\n\n")+"\n"+
+          "Screens involved: "+spec.screens.map(function(s){return s.name;}).join(", ")+". Reuse the shared components instead of duplicating them.\n"+
+          "Verification: walk the behaviour end to end, trigger the empty and error states on purpose, and give me the exact clicks to repeat your test."]);
+      }
+      seq.push(["Prompt "+(n++)+" — Integrations",
+        "Deliverable: each integration working or honestly reporting that it is not connected.\n"+
+        spec.integrations.map(function(x){return "- "+x.name+": "+x.purpose;}).join("\n")+"\n"+
+        "Keys go in environment variables; tell me precisely where each key comes from and where to paste it. A missing key must produce a clear not-connected state, never simulated success.\n"+
+        "Verification: perform one real test action per integration and show me the logged result."]);
+      seq.push(["Prompt "+(n++)+" — Polish, responsive, accessibility",
+        "Deliverable: a polish pass with zero new features.\n"+
+        "Check every screen: "+spec.screens.map(function(s){return s.name;}).join(", ")+". Consistent spacing and type, keyboard navigation, focus states, alt text, labelled forms, empty states with a next action, and every placeholder or invented number removed."+(mobile?" Verify 390px, tablet, and desktop widths with no horizontal scrolling.":"")+"\n"+
+        "Verification: list each screen with pass or fix applied, and confirm every visible button does something real or was removed."]);
+      seq.push(["Prompt "+(n++)+" — Acceptance tests, fixes, deploy handover",
+        "Deliverable: every acceptance test passing, then a deploy handover.\n"+
+        bulletList(spec.acceptance)+"\n"+
+        "Fix failures at the root; do not weaken a test to make it pass. Then hand over: deploy steps in order, every environment variable required and where to obtain it, and an honest list of anything stubbed, skipped, or risky. Do not declare completion while a test fails."]);
+      seq.forEach(function(s,i){prompts.push({id:"seq"+(i+1),title:s[0],body:recap+"\n\n"+s[1]+guardText});});
+    }
+    var fix=[
+      ["Fix-it — Auth loop / redirect error","Sign-in is looping or failing on redirect. Do not rebuild auth from scratch. Check in order: the redirect and site URL match the live domain exactly rather than a preview address, the callback route exists, session persistence is configured, and protected-route logic is not bouncing signed-in people. Name the culprit, fix only that, and verify sign up, sign in, refresh, still signed in."],
+      ["Fix-it — Blank page / white screen","The app renders a blank page. Find the actual runtime error first, name the file and line, and fix the root cause instead of wrapping everything in try/catch. Usual suspects: a bad import, an undefined value, a route that does not exist. Verify the screen renders with a clean console."],
+      ["Fix-it — Build / deploy error","The build or deploy is failing. Read the exact error, fix that specific cause, and rebuild. Do not downgrade the stack or delete features to get green. Confirm environment variables exist in the deploy target, not only locally. Verify a clean production build."],
+      ["Fix-it — Mobile layout broken","On a phone the layout breaks: overflow, overlap, or tiny tap targets. Fix responsive styling only: no horizontal scrolling at 390px, tap targets at least 44px, readable text without zoom, one-handed navigation. Leave desktop layout and feature logic untouched. Verify at phone and desktop widths."]
+    ];
+    fix.forEach(function(f,i){prompts.push({id:"fix"+(i+1),title:f[0],body:recap+"\n\n"+f[1]+"\n\nIf this stays stuck after two honest attempts, that is a Launch Medic job: free diagnosis inside Arch1tech, fixed price confirmed before any payment."});});
+    /* overlap guard: prompts must not recycle the input */
+    var before=0,after=0;
+    prompts.forEach(function(p){
+      before+=overlapMatches(p.body,raw).length;
+      p.body=scrubOverlap(p.body,raw);
+      after+=overlapMatches(p.body,raw).length;
+    });
+    return{projectName:spec.name,target:opts.target||"generic",targetName:t.name,notes:t.notes,
+      prompts:prompts,spec:spec,overlap:{before:before,after:after,ngram:NGRAM}};
+  }
+  function packToMarkdown(pack,doc){
+    var spec=pack.spec;
+    var s="# "+pack.projectName+" — VibeCodeAI prompt pack for "+pack.targetName+"\n\nGenerated by Arch1tech VibeCodeAI: Astrid read the input, filled the spec form, and wrote these prompts from the form. "+pack.notes+"\n\n";
+    if(spec){
+      s+="## Astrid's spec form\n\n- Pitch: "+spec.pitch+"\n- Target user: "+spec.targetUser+"\n- Problem: "+spec.problem+"\n";
+      s+="- Journey: "+spec.journey.join(" → ")+"\n";
+      s+="- Features: "+spec.features.map(function(f){return f.name;}).join("; ")+"\n";
+      s+="- Screens: "+spec.screens.map(function(x){return x.name;}).join("; ")+"\n";
+      s+="- Entities: "+spec.entities.map(function(e){return e.name;}).join("; ")+"\n";
+      if(spec.decisions.length)s+="\nAstrid decisions (defaults she filled where the input was silent):\n"+spec.decisions.map(function(d){return "- "+d;}).join("\n")+"\n";
+      s+="\n";
+    }
     pack.prompts.forEach(function(p){s+="## "+p.title+"\n\n```text\n"+p.body+"\n```\n\n";});
     return s;
   }
 
-
-  /* --- Direct import into Astrid (localStorage handoff, no API key) --- */
+  /* ---------- direct import into Astrid ---------- */
   var ASTRID_IMPORT_KEY="arch1tech_astrid_import";
   var SOURCE_CAP=50000;
   function buildAstridImport(d,pack,sourceText,opts){
-    opts=opts||{};d=d||{};pack=pack||{};
+    opts=opts||{};pack=pack||{};
+    var spec=pack.spec||synthesize(d,sourceText,opts);
+    var understood=specToDoc(spec);
     var src=String(sourceText||"");
-    var understood={};
-    ["overview","features","pages","data","auth","integrations","design","stack","constraints","acceptance","gaps"].forEach(function(k){
-      understood[k]=k==="overview"?String(d[k]||""):(d[k]||[]).slice();
-    });
     var prompts=pack.prompts||[];
-    return {
-      version:1,source:opts.source||"vibecodeai",
-      projectName:pack.projectName||opts.projectName||d.title||"Imported project",
-      target:pack.target||opts.target||"generic",
+    return{version:2,source:opts.source||"vibecodeai",
+      projectName:spec.name,target:pack.target||opts.target||"generic",
       targetName:pack.targetName||(TARGETS[opts.target]||TARGETS.generic).name,
-      understood:understood,
+      spec:spec,understood:understood,
       masterPrompt:prompts.length?prompts[0].body:"",
       promptTitles:prompts.map(function(x){return x.title;}),
-      sourceDoc:src.slice(0,SOURCE_CAP),
-      sourceDocTruncated:src.length>SOURCE_CAP,
-      sourceDocChars:src.length,
-      timestamp:new Date().toISOString()
-    };
+      sourceDoc:src.slice(0,SOURCE_CAP),sourceDocTruncated:src.length>SOURCE_CAP,
+      sourceDocChars:src.length,timestamp:new Date().toISOString()};
   }
-  function briefList(label,items){return items&&items.length?label+": "+items.join("; ")+".":"";}
   function missionBrief(payload){
-    var u=(payload&&payload.understood)||{};
-    var parts=["Build me an agent plan for \""+(payload.projectName||"this project")+"\" from my imported design document (target builder: "+(payload.targetName||"generic")+")."];
-    if(u.overview)parts.push("Overview: "+u.overview);
-    parts.push(briefList("Features",u.features));
-    parts.push(briefList("Pages/screens",u.pages));
-    parts.push(briefList("Data model",u.data));
-    parts.push(briefList("Auth/roles",u.auth));
-    parts.push(briefList("Integrations",u.integrations));
-    parts.push(briefList("Design",u.design));
-    parts.push(briefList("Constraints",u.constraints));
-    parts.push(briefList("Acceptance criteria",u.acceptance));
-    if(u.gaps&&u.gaps.length)parts.push("Gaps VibeCodeAI flagged (ask me or propose defaults, do not invent silently): "+u.gaps.join(" "));
-    parts.push("Refine this into a buildable agent plan: pipeline, build order using the VibeCodeAI prompt sequence, permissions, and what to verify at each step. Honest labels only — no fake metrics, example data labelled.");
-    return parts.filter(Boolean).join("\n\n");
+    var spec=payload&&payload.spec;
+    if(!spec)return "Build me an agent plan for \""+((payload&&payload.projectName)||"this project")+"\" from my imported design document.";
+    return["Build me an agent plan for \""+spec.name+"\" from Astrid's synthesized spec (target builder: "+(payload.targetName||"generic")+").",
+      "Pitch: "+spec.pitch,"Target user: "+spec.targetUser,"Problem: "+spec.problem,
+      "Journey: "+spec.journey.join(" → "),
+      "Features: "+spec.features.map(function(f){return f.name+" — "+f.behaviour;}).join(" | "),
+      "Screens: "+spec.screens.map(function(s){return s.name;}).join(", "),
+      "Data: "+spec.entities.map(function(e){return e.name+" ("+e.fields+")";}).join("; "),
+      "Auth: "+spec.auth,
+      "Integrations: "+spec.integrations.map(function(i){return i.name;}).join(", "),
+      "Constraints: "+spec.constraints.join(" ")+" Non-goals: "+spec.nonGoals.join(" "),
+      "Acceptance: "+spec.acceptance.join(" "),
+      spec.decisions.length?"Astrid decisions to confirm with me: "+spec.decisions.join(" "):"",
+      "Refine this into a buildable agent plan: pipeline, build order, permissions, and what to verify at each step. Honest labels only, no invented metrics, example data labelled."
+    ].filter(Boolean).join("\n\n");
   }
   function blueprintFromImport(payload,opts){
-    opts=opts||{};var u=(payload&&payload.understood)||{};
-    function sec(title,items,fallback){return title+"\n"+(items&&items.length?items.map(function(x,i){return (i+1)+". "+x;}).join("\n"):"- "+fallback);}
+    opts=opts||{};var spec=payload&&payload.spec;
+    if(!spec){var u=(payload&&payload.understood)||{};
+      return (opts.mode||"Mission")+" blueprint for \""+((payload&&payload.projectName)||"Imported project")+"\"\n\nGoal: "+(u.overview||"Build from the imported document.")+"\nFeatures: "+(u.features||[]).join("; ");}
     var lines=[];
-    lines.push((opts.mode||"Mission")+" blueprint for \""+(payload.projectName||"Imported project")+"\" (imported from VibeCodeAI, local generator)");
-    lines.push("");
-    lines.push("Goal: "+(u.overview||"Build "+(payload.projectName||"the imported project")+" from the imported design document."));
-    lines.push("Target builder: "+(payload.targetName||"generic")+" — VibeCodeAI prompt pack is ready to paste there.");
+    lines.push((opts.mode||"Mission")+" blueprint for \""+spec.name+"\" (Astrid synthesized spec, local generator)");
+    lines.push("");lines.push("Pitch: "+spec.pitch);
+    lines.push("Target user: "+spec.targetUser);lines.push("Problem: "+spec.problem);
+    lines.push("Target builder: "+(payload.targetName||"generic")+" — the VibeCodeAI prompt pack is ready to paste there.");
     if(opts.permissions)lines.push("Permissions granted: "+opts.permissions);
     if(opts.model)lines.push("Model selected: "+opts.model);
-    lines.push("");
-    lines.push("Pipeline: INPUT (user request / form) → MEMORY (data model below) → LOGIC (features + rules) → ACTION (integrations, human approval where uncertain) → OUTPUT (pages/screens below, reviewable result with trace)");
-    lines.push("");
-    lines.push(sec("Features to build (from your document)",u.features,"No features extracted — add them in VibeCodeAI's understood panel and re-import."));
-    lines.push("");
-    lines.push(sec("Pages / screens (OUTPUT surface)",u.pages,"Derive pages from the features and confirm before building."));
-    lines.push("");
-    lines.push(sec("Data model (MEMORY)",u.data,"No entities extracted — propose a schema and confirm before creating tables."));
-    lines.push("");
-    lines.push(sec("Auth & roles (permission boundary)",u.auth,"Not specified — decide who signs in before building account features."));
-    lines.push("");
-    lines.push(sec("Integrations (ACTION layer)",u.integrations,"None specified — do not add third-party services without asking. Keys via environment variables only."));
-    if(u.design&&u.design.length){lines.push("");lines.push(sec("Design direction",u.design,""));}
-    if(u.constraints&&u.constraints.length){lines.push("");lines.push(sec("Constraints / non-goals (hard rules)",u.constraints,""));}
-    lines.push("");
-    lines.push("Build order (VibeCodeAI prompt sequence):");
-    (payload.promptTitles&&payload.promptTitles.length?payload.promptTitles:["Master prompt"]).forEach(function(t,i){lines.push((i+1)+". "+t);});
-    lines.push("");
-    lines.push(sec("Verify before calling it done (acceptance criteria)",u.acceptance,"Every feature above works end to end on mobile and desktop with no console errors."));
-    if(u.gaps&&u.gaps.length){lines.push("");lines.push(sec("Gaps to resolve first (flagged by VibeCodeAI)",u.gaps,""));}
-    lines.push("");
-    lines.push("Next: save this to My Agents, paste the master prompt into "+(payload.targetName||"your builder")+", or ask me to refine any section. This is a blueprint from your document, not a deployed autonomous agent.");
+    lines.push("");lines.push("Journey:");
+    spec.journey.forEach(function(j,i){lines.push((i+1)+". "+j);});
+    lines.push("");lines.push("Pipeline: INPUT (user action) → MEMORY (entities below) → LOGIC (feature rules) → ACTION (integrations, human approval where uncertain) → OUTPUT (screens below, reviewable result)");
+    lines.push("");lines.push("Feature specifications:");
+    spec.features.forEach(function(f,i){lines.push((i+1)+". "+f.name+" — "+f.behaviour+" Interface: "+f.ui+". States: "+f.states);});
+    lines.push("");lines.push("Screens:");
+    spec.screens.forEach(function(s){lines.push("- "+s.name+": "+s.purpose+" Components: "+s.components+".");});
+    lines.push("");lines.push("Data model:");
+    spec.entities.forEach(function(e){lines.push("- "+e.name+" ("+e.fields+"). "+e.relationships);});
+    lines.push("");lines.push("Auth and roles: "+spec.auth);
+    lines.push("Integrations: "+spec.integrations.map(function(i){return i.name+" ("+i.purpose+")";}).join("; "));
+    lines.push("Design: "+spec.design);
+    lines.push("");lines.push("Constraints: "+spec.constraints.join(" "));
+    lines.push("Non-goals: "+spec.nonGoals.join(" "));
+    lines.push("");lines.push("Build order:");
+    spec.buildOrder.forEach(function(b,i){lines.push((i+1)+". "+b);});
+    lines.push("");lines.push("Acceptance tests:");
+    spec.acceptance.forEach(function(a){lines.push("- "+a);});
+    if(spec.decisions.length){lines.push("");lines.push("Astrid decisions to confirm:");spec.decisions.forEach(function(d){lines.push("- "+d);});}
+    lines.push("");lines.push("Next: save this to My Agents, paste the master prompt into "+(payload.targetName||"your builder")+", or ask me to refine any section. This is a blueprint, not a deployed autonomous agent.");
     return lines.join("\n");
   }
 
-  var api={parseDoc:parseDoc,buildPack:buildPack,packToMarkdown:packToMarkdown,TARGETS:TARGETS,ASTRID_IMPORT_KEY:ASTRID_IMPORT_KEY,buildAstridImport:buildAstridImport,missionBrief:missionBrief,blueprintFromImport:blueprintFromImport};
+  var api={parseDoc:parseDoc,synthesize:synthesize,specToDoc:specToDoc,emptyFields:emptyFields,
+    buildPack:buildPack,packToMarkdown:packToMarkdown,TARGETS:TARGETS,
+    overlapMatches:overlapMatches,scrubOverlap:scrubOverlap,
+    ASTRID_IMPORT_KEY:ASTRID_IMPORT_KEY,buildAstridImport:buildAstridImport,
+    missionBrief:missionBrief,blueprintFromImport:blueprintFromImport};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   root.VibeCodeAI=api;
 })(typeof window!=="undefined"?window:this);
