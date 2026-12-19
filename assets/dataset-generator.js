@@ -320,11 +320,13 @@ function parseTeacherRows(text,plan,startIdx){
 function generateTeacher(input,opts){
   opts=opts||{};
   var plan=inferDataset(input);
-  var endpoint=opts.endpoint||"https://api.groq.com/openai/v1/chat/completions";
-  var model=opts.model||"llama-3.3-70b-versatile";
+  var endpoint=opts.endpoint||"";
+  var model=opts.model||"";
   var quantity=opts.quantity||500,batchSize=Math.min(opts.batchSize||25,50);
   var fetchImpl=opts.fetchImpl||(typeof fetch!=="undefined"?fetch:null);
-  if(!opts.apiKey)return Promise.reject(new Error("Teacher mode needs your own API key (BYO). It is used only in requests from your browser to the endpoint you set."));
+  if(!opts.apiKey)return Promise.reject(new Error("Teacher mode needs your own model API key (BYO). It is used only in requests from your browser to the endpoint you set."));
+  if(!endpoint||!/^https:\/\//i.test(endpoint))return Promise.reject(new Error("Teacher mode needs your OpenAI-compatible endpoint URL (https://…/chat/completions). No default provider is assumed."));
+  if(!model)return Promise.reject(new Error("Teacher mode needs the model name your endpoint serves. No default model is assumed."));
   if(!fetchImpl)return Promise.reject(new Error("No fetch available in this environment."));
   var rows=[],cancelled=false;
   function step(){
