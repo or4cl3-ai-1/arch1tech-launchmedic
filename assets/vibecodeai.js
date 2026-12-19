@@ -145,7 +145,85 @@
     return s;
   }
 
-  var api={parseDoc:parseDoc,buildPack:buildPack,packToMarkdown:packToMarkdown,TARGETS:TARGETS};
+
+  /* --- Direct import into Astrid (localStorage handoff, no API key) --- */
+  var ASTRID_IMPORT_KEY="arch1tech_astrid_import";
+  var SOURCE_CAP=50000;
+  function buildAstridImport(d,pack,sourceText,opts){
+    opts=opts||{};d=d||{};pack=pack||{};
+    var src=String(sourceText||"");
+    var understood={};
+    ["overview","features","pages","data","auth","integrations","design","stack","constraints","acceptance","gaps"].forEach(function(k){
+      understood[k]=k==="overview"?String(d[k]||""):(d[k]||[]).slice();
+    });
+    var prompts=pack.prompts||[];
+    return {
+      version:1,source:opts.source||"vibecodeai",
+      projectName:pack.projectName||opts.projectName||d.title||"Imported project",
+      target:pack.target||opts.target||"generic",
+      targetName:pack.targetName||(TARGETS[opts.target]||TARGETS.generic).name,
+      understood:understood,
+      masterPrompt:prompts.length?prompts[0].body:"",
+      promptTitles:prompts.map(function(x){return x.title;}),
+      sourceDoc:src.slice(0,SOURCE_CAP),
+      sourceDocTruncated:src.length>SOURCE_CAP,
+      sourceDocChars:src.length,
+      timestamp:new Date().toISOString()
+    };
+  }
+  function briefList(label,items){return items&&items.length?label+": "+items.join("; ")+".":"";}
+  function missionBrief(payload){
+    var u=(payload&&payload.understood)||{};
+    var parts=["Build me an agent plan for \""+(payload.projectName||"this project")+"\" from my imported design document (target builder: "+(payload.targetName||"generic")+")."];
+    if(u.overview)parts.push("Overview: "+u.overview);
+    parts.push(briefList("Features",u.features));
+    parts.push(briefList("Pages/screens",u.pages));
+    parts.push(briefList("Data model",u.data));
+    parts.push(briefList("Auth/roles",u.auth));
+    parts.push(briefList("Integrations",u.integrations));
+    parts.push(briefList("Design",u.design));
+    parts.push(briefList("Constraints",u.constraints));
+    parts.push(briefList("Acceptance criteria",u.acceptance));
+    if(u.gaps&&u.gaps.length)parts.push("Gaps VibeCodeAI flagged (ask me or propose defaults, do not invent silently): "+u.gaps.join(" "));
+    parts.push("Refine this into a buildable agent plan: pipeline, build order using the VibeCodeAI prompt sequence, permissions, and what to verify at each step. Honest labels only — no fake metrics, example data labelled.");
+    return parts.filter(Boolean).join("\n\n");
+  }
+  function blueprintFromImport(payload,opts){
+    opts=opts||{};var u=(payload&&payload.understood)||{};
+    function sec(title,items,fallback){return title+"\n"+(items&&items.length?items.map(function(x,i){return (i+1)+". "+x;}).join("\n"):"- "+fallback);}
+    var lines=[];
+    lines.push((opts.mode||"Mission")+" blueprint for \""+(payload.projectName||"Imported project")+"\" (imported from VibeCodeAI, local generator)");
+    lines.push("");
+    lines.push("Goal: "+(u.overview||"Build "+(payload.projectName||"the imported project")+" from the imported design document."));
+    lines.push("Target builder: "+(payload.targetName||"generic")+" — VibeCodeAI prompt pack is ready to paste there.");
+    if(opts.permissions)lines.push("Permissions granted: "+opts.permissions);
+    if(opts.model)lines.push("Model selected: "+opts.model);
+    lines.push("");
+    lines.push("Pipeline: INPUT (user request / form) → MEMORY (data model below) → LOGIC (features + rules) → ACTION (integrations, human approval where uncertain) → OUTPUT (pages/screens below, reviewable result with trace)");
+    lines.push("");
+    lines.push(sec("Features to build (from your document)",u.features,"No features extracted — add them in VibeCodeAI's understood panel and re-import."));
+    lines.push("");
+    lines.push(sec("Pages / screens (OUTPUT surface)",u.pages,"Derive pages from the features and confirm before building."));
+    lines.push("");
+    lines.push(sec("Data model (MEMORY)",u.data,"No entities extracted — propose a schema and confirm before creating tables."));
+    lines.push("");
+    lines.push(sec("Auth & roles (permission boundary)",u.auth,"Not specified — decide who signs in before building account features."));
+    lines.push("");
+    lines.push(sec("Integrations (ACTION layer)",u.integrations,"None specified — do not add third-party services without asking. Keys via environment variables only."));
+    if(u.design&&u.design.length){lines.push("");lines.push(sec("Design direction",u.design,""));}
+    if(u.constraints&&u.constraints.length){lines.push("");lines.push(sec("Constraints / non-goals (hard rules)",u.constraints,""));}
+    lines.push("");
+    lines.push("Build order (VibeCodeAI prompt sequence):");
+    (payload.promptTitles&&payload.promptTitles.length?payload.promptTitles:["Master prompt"]).forEach(function(t,i){lines.push((i+1)+". "+t);});
+    lines.push("");
+    lines.push(sec("Verify before calling it done (acceptance criteria)",u.acceptance,"Every feature above works end to end on mobile and desktop with no console errors."));
+    if(u.gaps&&u.gaps.length){lines.push("");lines.push(sec("Gaps to resolve first (flagged by VibeCodeAI)",u.gaps,""));}
+    lines.push("");
+    lines.push("Next: save this to My Agents, paste the master prompt into "+(payload.targetName||"your builder")+", or ask me to refine any section. This is a blueprint from your document, not a deployed autonomous agent.");
+    return lines.join("\n");
+  }
+
+  var api={parseDoc:parseDoc,buildPack:buildPack,packToMarkdown:packToMarkdown,TARGETS:TARGETS,ASTRID_IMPORT_KEY:ASTRID_IMPORT_KEY,buildAstridImport:buildAstridImport,missionBrief:missionBrief,blueprintFromImport:blueprintFromImport};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   root.VibeCodeAI=api;
 })(typeof window!=="undefined"?window:this);

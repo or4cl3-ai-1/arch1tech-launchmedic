@@ -1,9 +1,28 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Astrid 2.0 — Arch1tech 2.0</title><meta name="description" content="Astrid conversational build copilot with Mission, Optimization and Background beta modes, model selection, permissions, voice and BYO Groq key."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Astrid 2.0 — Arch1tech 2.0"><meta property="og:description" content="Astrid conversational build copilot with Mission, Optimization and Background beta modes, model selection, permissions, voice and BYO Groq key."><meta property="og:image" content="assets/arch1tech-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css"></head><body>
-<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
+<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
 <main><div class="hero"><div class="wrap"><p class="eyebrow">Astrid 2.0 · Beta / local</p><h1>Talk to <em>Astrid</em>. Build by conversation.</h1><p class="muted" style="font-size:1.1rem;max-width:780px">Mission mode scaffolds an agent from a prompt. Optimization audits and improves a plan. Background is beta/local queueing only — no silent autonomous operation and no full platform access.</p></div></div>
-<section><div class="wrap"><div class="grid grid2"><div class="card"><h2>Astrid panel</h2>
+<section><div class="wrap"><div class="card hidden" id="import-card" style="margin-bottom:16px;border-color:var(--cyan,#3EB8D8)">
+<p class="eyebrow">Direct import</p><h2 id="import-title">Imported from VibeCodeAI</h2>
+<p class="muted" id="import-summary"></p>
+<p><span class="pill" id="import-chip">Context loaded</span></p>
+<div class="cta-row">
+<button class="btn" type="button" id="import-build">Build agent plan from this</button>
+<button class="btn secondary" type="button" id="import-save">Save to My Agents</button>
+<a class="btn light" href="vibecodeai.html">View prompt pack</a>
+<button class="btn light" type="button" id="import-clear">Dismiss / clear import</button>
+</div><p class="small muted" id="import-status" role="status"></p></div>
+<div class="card" style="margin-bottom:16px"><h2>Import into Astrid — design doc directly</h2>
+<p class="muted">Paste a technical design document / PRD / system prompt, or upload a .md / .txt — Astrid runs the same VibeCodeAI parser, loads it as context, and drafts a Mission brief. No API key required. Or <a href="vibecodeai.html">import from VibeCodeAI</a> to build the prompt pack first, then send it here in one tap.</p>
+<label for="import-target">Target builder</label><select id="import-target"><option value="generic">Generic AI builder</option><option value="lovable">Lovable</option><option value="bolt">Bolt.new</option><option value="v0">v0</option><option value="cursor">Cursor</option><option value="replit">Replit</option></select>
+<label for="import-doc">Design document</label><textarea id="import-doc" style="min-height:160px" placeholder="Paste your design document here. Headings and bullets help: Overview, Features, Pages, Data Model, Auth, Integrations, Design, Constraints, Acceptance Criteria."></textarea>
+<div class="cta-row"><button class="btn" type="button" id="import-doc-btn">Import design doc into Astrid</button>
+<label class="btn light" style="margin:0" for="import-file">Upload .md / .txt</label>
+<input id="import-file" type="file" accept=".md,.txt,.markdown,text/plain,text/markdown" class="hidden">
+<a class="btn secondary" href="vibecodeai.html">Import from VibeCodeAI</a></div>
+<p class="small muted" id="import-doc-status" role="status"></p></div>
+<div class="grid grid2"><div class="card"><h2>Astrid panel</h2>
 <label>Mode</label><select id="mode"><option value="Mission">Mission — Build me…</option><option value="Optimization">Optimization — Improve my…</option><option value="Background">Background — queue locally (beta)</option></select>
 <label>Model</label><select id="model"><option value="llama-3.3-70b-versatile">Llama 3.3 70B</option><option value="llama-3.1-8b-instant">Llama 3.1 8B</option><option value="mixtral-8x7b-32768">Mixtral 8x7B</option><option value="gemma2-9b-it">Gemma 2 9B</option></select>
 <label>Groq API key (optional, BYO)</label><input id="groq-key" type="password" autocomplete="off" placeholder="Stored only in this browser">
@@ -16,7 +35,7 @@
 <p class="small muted" id="voice-status"></p></div></div>
 <p class="notice" style="margin-top:16px">No key? Astrid uses a local blueprint generator. With a key, your prompt is sent from this browser directly to api.groq.com using your key. The key is never sent to Or4cl3.</p></div></section></main>
 <footer><div class="wrap"><div class="footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><p><strong style="color:var(--ink)">Arch1tech 2.0</strong> by Or4cl3 AI Solutions.<br><em>The prompt is the product.</em></p></div><nav class="navlinks" style="margin:14px 0"><a href="index.html">Home</a><a href="lab.html">Lab</a><a href="docs.html">Docs</a><a href="sigma.html">Σ-Matrix</a><a href="ooml.html">OOML</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav><p>Launch Medic is the supplemental offer inside Arch1tech: free diagnosis, $99 first 20 fixes, then $149.</p></div></footer>
-<script src="assets/lab.js"></script><script>
+<script src="assets/lab.js"></script><script src="assets/vibecodeai.js"></script><script>
 var lastBlueprint="",tokens=0,perms={Memory:true,File:false,Deploy:false,API:false};
 $("perms").innerHTML=Object.keys(perms).map(function(k){return '<label class="switch"><span>'+k+' access</span><input type="checkbox" data-perm="'+k+'" '+(perms[k]?"checked":"")+'></label>'}).join("");
 document.querySelectorAll("[data-perm]").forEach(function(x){x.addEventListener("change",function(){perms[x.dataset.perm]=x.checked})});
@@ -27,6 +46,9 @@ function addMsg(who,text){var d=document.createElement("div");d.className="msg "
 addMsg("Astrid","I am Astrid. Tell me the job in plain words and I will scaffold the agent blueprint. Mission builds, Optimization improves, Background queues locally in beta.");
 function localBlueprint(prompt){
  var mode=$("mode").value;
+ if(importContext&&window.VibeCodeAI){
+   return VibeCodeAI.blueprintFromImport(importContext,{mode:mode,permissions:Object.keys(perms).filter(function(k){return perms[k]}).join(", ")||"none",model:$("model").selectedOptions[0].text})+"\n\nYour command: "+prompt;
+ }
  return mode+" blueprint (local generator)\n\nGoal: "+prompt+"\n\nPipeline: INPUT → MEMORY → LOGIC → ACTION → OUTPUT\nPermissions: "+Object.keys(perms).filter(function(k){return perms[k]}).join(", ")+"\nModel selected: "+$("model").selectedOptions[0].text+"\n\n1. Capture the input and required fields.\n2. Retrieve relevant memory and rules.\n3. Classify, summarize or decide with human approval for uncertain cases.\n4. Draft or perform the action only within granted permissions.\n5. Return a reviewable result with a trace.\n\nNext: save this as an agent, draw it on the Canvas, or simulate the pipeline. This is a blueprint, not a deployed autonomous agent.";
 }
 async function send(){
@@ -35,7 +57,7 @@ async function send(){
  if(!key){lastBlueprint=localBlueprint(prompt);addMsg("Astrid",lastBlueprint);return}
  addMsg("Astrid","Calling Groq with your key…");
  try{
-  var res=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:$("model").value,messages:[{role:"system",content:"You are Astrid, Arch1tech build copilot. Mode: "+$("mode").value+". Permissions granted: "+Object.keys(perms).filter(function(k){return perms[k]}).join(", ")+". Produce a practical agent blueprint. Never claim deployment or autonomous background execution happened."},{role:"user",content:prompt}]})});
+  var res=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:$("model").value,messages:[{role:"system",content:"You are Astrid, Arch1tech build copilot. Mode: "+$("mode").value+". Permissions granted: "+Object.keys(perms).filter(function(k){return perms[k]}).join(", ")+". Produce a practical agent blueprint. Never claim deployment or autonomous background execution happened."+(importContext?"\n\nImported design-document context (use these exact features/pages/data/auth/integrations, flag gaps, do not invent silently):\n"+VibeCodeAI.missionBrief(importContext):"")},{role:"user",content:prompt}]})});
   var data=await res.json();
   if(!res.ok)throw new Error((data.error&&data.error.message)||("Groq HTTP "+res.status));
   lastBlueprint=data.choices[0].message.content;addMsg("Astrid",lastBlueprint);
@@ -54,7 +76,73 @@ $("voice").onclick=function(){
 $("save-plan").onclick=function(){
  if(!lastBlueprint){addMsg("Astrid","Send a command first, then save the blueprint.");return}
  var plans=read("arch1tech_plans",[]);
- plans.unshift({id:"plan-"+Date.now(),name:"Astrid blueprint",job:lastBlueprint.split("\n").slice(0,3).join(" "),input:"Conversation prompt",action:lastBlueprint,result:"Reviewable agent blueprint",schedule:"On demand",tools:"Arch1tech Lab",edits:[],status:"Lab blueprint",createdAt:new Date().toISOString()});
+ plans.unshift({id:"plan-"+Date.now(),name:importContext?(importContext.projectName+" — Astrid plan"):"Astrid blueprint",job:lastBlueprint.split("\n").slice(0,3).join(" "),input:"Conversation prompt",action:lastBlueprint,result:"Reviewable agent blueprint",schedule:"On demand",tools:"Arch1tech Lab",edits:[],status:"Lab blueprint",createdAt:new Date().toISOString()});
  store("arch1tech_plans",plans);addMsg("Astrid","Saved to My Agents on this device. Open the dashboard to review or export it.");
 };
+
+/* --- Direct import into Astrid --- */
+var importContext=null;
+function saveImportPayload(payload){
+ try{localStorage.setItem(VibeCodeAI.ASTRID_IMPORT_KEY,JSON.stringify(payload));return true;}
+ catch(e){payload.sourceDoc=(payload.sourceDoc||"").slice(0,5000);payload.sourceDocTruncated=true;
+  try{localStorage.setItem(VibeCodeAI.ASTRID_IMPORT_KEY,JSON.stringify(payload));return true;}catch(e2){return false;}}
+}
+function showImport(payload,opts){
+ opts=opts||{};importContext=payload;
+ var u=payload.understood||{};
+ $("mode").value="Mission";
+ $("import-title").textContent="Imported from VibeCodeAI: "+payload.projectName;
+ $("import-summary").textContent=(u.features||[]).length+" features · "+(u.pages||[]).length+" pages · "+(u.data||[]).length+" data entities · target "+(payload.targetName||"generic")+
+   ((u.gaps||[]).length?" · "+u.gaps.length+" gap(s) flagged":" · no major gaps flagged")+
+   (payload.sourceDocTruncated?" · source doc trimmed for device storage ("+(payload.sourceDocChars||0).toLocaleString()+" chars total)":"")+
+   ". Mission mode is set and the brief below is ready — build the plan, save it, or edit the brief first.";
+ $("import-chip").textContent="Context: "+payload.projectName+" ("+(payload.targetName||"generic")+") — stays loaded until you clear it";
+ $("import-card").classList.remove("hidden");
+ if(opts.prefill!==false)$("prompt").value=VibeCodeAI.missionBrief(payload);
+ if(opts.announce)addMsg("Astrid","Imported \""+payload.projectName+"\" from VibeCodeAI: "+(u.features||[]).length+" features, "+(u.pages||[]).length+" pages, "+(u.data||[]).length+" data entities"+((u.gaps||[]).length?", with "+u.gaps.length+" gap(s) flagged":"")+". I have loaded it as context and drafted your Mission brief. Tap \"Build agent plan from this\" and I will build the plan from your document, not a generic template.");
+}
+function clearImport(){
+ importContext=null;
+ try{localStorage.removeItem(VibeCodeAI.ASTRID_IMPORT_KEY);}catch(e){}
+ $("import-card").classList.add("hidden");
+ if(history.replaceState)history.replaceState(null,"","astrid.html");
+ addMsg("Astrid","Import cleared. Context removed from this device.");
+}
+$("import-clear").onclick=clearImport;
+$("import-build").onclick=function(){
+ if(!importContext)return;
+ if(!$("prompt").value.trim())$("prompt").value=VibeCodeAI.missionBrief(importContext);
+ $("import-status").textContent=localStorage.getItem("arch1tech_groq_key")?"Building with your Groq key + imported context…":"Building locally from your imported document (no key needed)…";
+ send();
+};
+$("import-save").onclick=function(){
+ if(!importContext)return;
+ if(!lastBlueprint)lastBlueprint=VibeCodeAI.blueprintFromImport(importContext,{mode:"Mission",permissions:Object.keys(perms).filter(function(k){return perms[k]}).join(", ")||"none",model:$("model").selectedOptions[0].text});
+ var u=importContext.understood||{};
+ var plans=read("arch1tech_plans",[]);
+ plans.unshift({id:"plan-"+Date.now(),name:importContext.projectName+" — Astrid plan",job:(u.overview||"Imported design document").slice(0,240),input:"VibeCodeAI import ("+(importContext.sourceDocChars||0)+" chars, target "+(importContext.targetName||"generic")+")",action:lastBlueprint,result:"Agent plan built from imported document: "+(u.features||[]).length+" features, "+(u.pages||[]).length+" pages",schedule:"On demand",tools:"Astrid + VibeCodeAI",edits:[],status:"Imported plan",createdAt:new Date().toISOString()});
+ store("arch1tech_plans",plans);
+ $("import-status").textContent="Saved to My Agents on this device. Open the dashboard to review or export it.";
+ addMsg("Astrid","Saved \""+importContext.projectName+"\" to My Agents.");
+};
+function directImport(text,sourceLabel){
+ text=String(text||"").trim();
+ if(text.length<40){$("import-doc-status").textContent="Paste a design document first (headings and bullets help).";return;}
+ var doc=VibeCodeAI.parseDoc(text);
+ var target=$("import-target").value;
+ var pack=VibeCodeAI.buildPack(doc,{target:target,mode:"sequenced",guardrails:true,mobileFirst:true,projectName:doc.title});
+ var payload=VibeCodeAI.buildAstridImport(doc,pack,text,{source:"astrid-direct",target:target});
+ if(!saveImportPayload(payload)){$("import-doc-status").textContent="Could not save the import on this device (storage full).";return;}
+ $("import-doc-status").textContent="Imported "+(sourceLabel||"document")+": "+doc.features.length+" features, "+doc.pages.length+" pages, "+doc.data.length+" data entities"+(doc.gaps.length?", "+doc.gaps.length+" gap(s) flagged":"")+". Context loaded above.";
+ showImport(payload,{announce:true});
+ $("import-card").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("import-doc-btn").onclick=function(){directImport($("import-doc").value,"pasted document");};
+$("import-file").addEventListener("change",function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("import-doc").value=String(r.result||"");directImport($("import-doc").value,f.name);};r.readAsText(f);});
+/* Receive handoff from VibeCodeAI (or a pending import from an earlier visit) */
+(function(){
+ var payload=read(VibeCodeAI.ASTRID_IMPORT_KEY,null);
+ var fromVibe=/[?&]import=vibecodeai/.test(location.search);
+ if(payload&&payload.understood)showImport(payload,{announce:fromVibe});
+})();
 </script></body></html>

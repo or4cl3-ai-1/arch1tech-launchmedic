@@ -41,7 +41,8 @@
 </select>
 <label class="check"><input type="checkbox" id="guardrails" checked><span><strong>Honesty guardrails</strong><br><span class="muted small">No fake metrics/testimonials, example data labelled, no hard-coded secrets, honest empty states.</span></span></label>
 <label class="check"><input type="checkbox" id="mobile-first" checked><span><strong>Mobile-first</strong><br><span class="muted small">Design for a phone screen first, verify at 390px, tap targets at least 44px.</span></span></label>
-<div class="cta-row"><button class="btn" type="button" id="generate-btn">Understand it &amp; build my prompt pack</button></div>
+<div class="cta-row"><button class="btn" type="button" id="generate-btn">Understand it &amp; build my prompt pack</button><button class="btn secondary" type="button" id="import-astrid-btn" disabled>Import into Astrid</button></div>
+<p class="small muted">Direct import: send the understood document and prompt pack straight into Astrid (Mission mode) — no copy-paste, no API key. Enabled once your document is parsed.</p>
 <p class="small muted" id="status" role="status"></p>
 </div>
 
@@ -68,8 +69,9 @@
 <h2 id="pack-title">Your prompt pack</h2>
 <p class="muted" id="pack-notes"></p>
 <div class="cta-row">
-<button class="btn" type="button" id="download-btn">Download full pack (.md)</button>
-<button class="btn secondary" type="button" id="save-btn">Save pack to My Agents</button>
+<button class="btn" type="button" id="import-astrid-btn-2">Import into Astrid</button>
+<button class="btn secondary" type="button" id="download-btn">Download full pack (.md)</button>
+<button class="btn light" type="button" id="save-btn">Save pack to My Agents</button>
 <a class="btn light" href="app.html">Open dashboard</a>
 </div>
 <p class="small muted" id="save-status" role="status"></p>
@@ -172,9 +174,24 @@ function generate(){
   $("gaps").innerHTML=currentDoc.gaps.length?currentDoc.gaps.map(function(g){return '<p class="gap"><strong>Gap:</strong> '+esc(g)+'</p>';}).join(""):'<p class="gap" style="border-color:#39d98a">No major gaps flagged — features, pages, data, auth, design and acceptance criteria all found.</p>';
   $("understood-card").classList.remove("hidden");
   renderPack();
+  $("import-astrid-btn").disabled=false;
   $("status").textContent="Understood: "+currentDoc.features.length+" features, "+currentDoc.pages.length+" pages, "+currentDoc.data.length+" data entities. Review the panel, then copy your prompts.";
   $("understood-card").scrollIntoView({behavior:"smooth",block:"start"});
 }
+
+function importIntoAstrid(){
+  if(!currentDoc||!currentPack){$("status").textContent="Generate the prompt pack first, then import into Astrid.";return;}
+  var payload=VibeCodeAI.buildAstridImport(collectDoc(),currentPack,$("doc-input").value,{source:"vibecodeai"});
+  try{localStorage.setItem(VibeCodeAI.ASTRID_IMPORT_KEY,JSON.stringify(payload));}
+  catch(e){ /* quota: retry with trimmed source doc, then without it */
+    payload.sourceDoc=payload.sourceDoc.slice(0,5000);payload.sourceDocTruncated=true;
+    try{localStorage.setItem(VibeCodeAI.ASTRID_IMPORT_KEY,JSON.stringify(payload));}
+    catch(e2){payload.sourceDoc="";try{localStorage.setItem(VibeCodeAI.ASTRID_IMPORT_KEY,JSON.stringify(payload));}catch(e3){$("status").textContent="Could not save the import on this device (storage full). Download the pack instead.";return;}}
+  }
+  location.href="astrid.html?import=vibecodeai";
+}
+$("import-astrid-btn").onclick=importIntoAstrid;
+$("import-astrid-btn-2").onclick=importIntoAstrid;
 $("generate-btn").onclick=generate;
 $("regen-btn").onclick=function(){renderPack();$("pack-card").scrollIntoView({behavior:"smooth",block:"start"});};
 ["target","mode","guardrails","mobile-first"].forEach(function(id){$(id).addEventListener("change",function(){if(currentDoc)renderPack();});});
