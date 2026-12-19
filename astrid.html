@@ -127,13 +127,13 @@ $("import-save").onclick=function(){
 };
 function directImport(text,sourceLabel){
  text=String(text||"").trim();
- if(text.length<40){$("import-doc-status").textContent="Paste a design document first (headings and bullets help).";return;}
+ if(text.length<12){$("import-doc-status").textContent="Describe it in a sentence or paste a design document first.";return;}
  var doc=VibeCodeAI.parseDoc(text);
  var target=$("import-target").value;
- var pack=VibeCodeAI.buildPack(doc,{target:target,mode:"sequenced",guardrails:true,mobileFirst:true,projectName:doc.title});
+ var pack=VibeCodeAI.buildPack(doc,{target:target,mode:"sequenced",guardrails:true,mobileFirst:true,rawText:text});
  var payload=VibeCodeAI.buildAstridImport(doc,pack,text,{source:"astrid-direct",target:target});
  if(!saveImportPayload(payload)){$("import-doc-status").textContent="Could not save the import on this device (storage full).";return;}
- $("import-doc-status").textContent="Imported "+(sourceLabel||"document")+": "+doc.features.length+" features, "+doc.pages.length+" pages, "+doc.data.length+" data entities"+(doc.gaps.length?", "+doc.gaps.length+" gap(s) flagged":"")+". Context loaded above.";
+ $("import-doc-status").textContent="Imported "+(sourceLabel||"document")+": "+pack.spec.features.length+" feature specs, "+pack.spec.screens.length+" screens, "+pack.spec.entities.length+" entities"+(pack.spec.decisions.length?", "+pack.spec.decisions.length+" Astrid decision(s) to confirm":"")+". Context loaded above.";
  showImport(payload,{announce:true});
  $("import-card").scrollIntoView({behavior:"smooth",block:"start"});
 }
