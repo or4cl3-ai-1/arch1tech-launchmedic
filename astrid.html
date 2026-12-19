@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astrid 2.0 — Arch1tech 2.0</title><meta name="description" content="Astrid conversational build copilot with Mission, Optimization and Background beta modes, model selection, permissions, voice and BYO Groq key."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Astrid 2.0 — Arch1tech 2.0"><meta property="og:description" content="Astrid conversational build copilot with Mission, Optimization and Background beta modes, model selection, permissions, voice and BYO Groq key."><meta property="og:image" content="assets/arch1tech-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css"></head><body>
+<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
+<main><div class="hero"><div class="wrap"><p class="eyebrow">Astrid 2.0 · Beta / local</p><h1>Talk to <em>Astrid</em>. Build by conversation.</h1><p class="muted" style="font-size:1.1rem;max-width:780px">Mission mode scaffolds an agent from a prompt. Optimization audits and improves a plan. Background is beta/local queueing only — no silent autonomous operation and no full platform access.</p></div></div>
+<section><div class="wrap"><div class="grid grid2"><div class="card"><h2>Astrid panel</h2>
+<label>Mode</label><select id="mode"><option value="Mission">Mission — Build me…</option><option value="Optimization">Optimization — Improve my…</option><option value="Background">Background — queue locally (beta)</option></select>
+<label>Model</label><select id="model"><option value="llama-3.3-70b-versatile">Llama 3.3 70B</option><option value="llama-3.1-8b-instant">Llama 3.1 8B</option><option value="mixtral-8x7b-32768">Mixtral 8x7B</option><option value="gemma2-9b-it">Gemma 2 9B</option></select>
+<label>Groq API key (optional, BYO)</label><input id="groq-key" type="password" autocomplete="off" placeholder="Stored only in this browser">
+<p class="small muted" id="key-status"></p><div class="cta-row"><button class="btn light" id="save-key" type="button">Save key locally</button><button class="btn light" id="clear-key" type="button">Clear key</button></div>
+<h3 style="margin-top:24px">Permissions</h3><div id="perms"></div>
+<p class="small muted">Session token estimate: <strong id="tokens">0</strong>. Estimate only, based on text length.</p></div>
+<div class="card"><div class="chat" id="chat" aria-live="polite"></div>
+<label for="prompt">Your command</label><textarea id="prompt" placeholder="Build me an agent that sorts leads and drafts replies…"></textarea>
+<div class="cta-row"><button class="btn" id="send" type="button">Send to Astrid</button><button class="btn secondary" id="voice" type="button">Voice input</button><button class="btn light" id="save-plan" type="button">Save last blueprint as agent</button></div>
+<p class="small muted" id="voice-status"></p></div></div>
+<p class="notice" style="margin-top:16px">No key? Astrid uses a local blueprint generator. With a key, your prompt is sent from this browser directly to api.groq.com using your key. The key is never sent to Or4cl3.</p></div></section></main>
+<footer><div class="wrap"><div class="footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><p><strong style="color:var(--ink)">Arch1tech 2.0</strong> by Or4cl3 AI Solutions.<br><em>The prompt is the product.</em></p></div><nav class="navlinks" style="margin:14px 0"><a href="index.html">Home</a><a href="lab.html">Lab</a><a href="docs.html">Docs</a><a href="sigma.html">Σ-Matrix</a><a href="ooml.html">OOML</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav><p>Launch Medic is the supplemental offer inside Arch1tech: free diagnosis, $99 first 20 fixes, then $149.</p></div></footer>
+<script src="assets/lab.js"></script><script>
+var lastBlueprint="",tokens=0,perms={Memory:true,File:false,Deploy:false,API:false};
+$("perms").innerHTML=Object.keys(perms).map(function(k){return '<label class="switch"><span>'+k+' access</span><input type="checkbox" data-perm="'+k+'" '+(perms[k]?"checked":"")+'></label>'}).join("");
+document.querySelectorAll("[data-perm]").forEach(function(x){x.addEventListener("change",function(){perms[x.dataset.perm]=x.checked})});
+function keyStatus(){$("key-status").textContent=localStorage.getItem("arch1tech_groq_key")?"A Groq key is saved in this browser.":"No key saved — local blueprint mode."}
+$("save-key").onclick=function(){var k=$("groq-key").value.trim();if(k)localStorage.setItem("arch1tech_groq_key",k);$("groq-key").value="";keyStatus()};
+$("clear-key").onclick=function(){localStorage.removeItem("arch1tech_groq_key");keyStatus()};keyStatus();
+function addMsg(who,text){var d=document.createElement("div");d.className="msg "+(who==="You"?"user":"astrid");d.innerHTML='<span class="who">'+esc(who)+'</span>'+esc(text);$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight;tokens+=Math.ceil(text.length/4);$("tokens").textContent=tokens}
+addMsg("Astrid","I am Astrid. Tell me the job in plain words and I will scaffold the agent blueprint. Mission builds, Optimization improves, Background queues locally in beta.");
+function localBlueprint(prompt){
+ var mode=$("mode").value;
+ return mode+" blueprint (local generator)\n\nGoal: "+prompt+"\n\nPipeline: INPUT → MEMORY → LOGIC → ACTION → OUTPUT\nPermissions: "+Object.keys(perms).filter(function(k){return perms[k]}).join(", ")+"\nModel selected: "+$("model").selectedOptions[0].text+"\n\n1. Capture the input and required fields.\n2. Retrieve relevant memory and rules.\n3. Classify, summarize or decide with human approval for uncertain cases.\n4. Draft or perform the action only within granted permissions.\n5. Return a reviewable result with a trace.\n\nNext: save this as an agent, draw it on the Canvas, or simulate the pipeline. This is a blueprint, not a deployed autonomous agent.";
+}
+async function send(){
+ var prompt=$("prompt").value.trim();if(!prompt)return;$("prompt").value="";addMsg("You",prompt);
+ var key=localStorage.getItem("arch1tech_groq_key");
+ if(!key){lastBlueprint=localBlueprint(prompt);addMsg("Astrid",lastBlueprint);return}
+ addMsg("Astrid","Calling Groq with your key…");
+ try{
+  var res=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:$("model").value,messages:[{role:"system",content:"You are Astrid, Arch1tech build copilot. Mode: "+$("mode").value+". Permissions granted: "+Object.keys(perms).filter(function(k){return perms[k]}).join(", ")+". Produce a practical agent blueprint. Never claim deployment or autonomous background execution happened."},{role:"user",content:prompt}]})});
+  var data=await res.json();
+  if(!res.ok)throw new Error((data.error&&data.error.message)||("Groq HTTP "+res.status));
+  lastBlueprint=data.choices[0].message.content;addMsg("Astrid",lastBlueprint);
+ }catch(e){lastBlueprint=localBlueprint(prompt);addMsg("Astrid","Groq call failed ("+e.message+"). Local blueprint instead:\n\n"+lastBlueprint)}
+}
+$("send").onclick=send;
+$("prompt").addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))send()});
+$("voice").onclick=function(){
+ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$("voice-status").textContent="Voice input is not available in this browser. Type your command instead.";return}
+ var r=new SR();r.lang="en-US";r.interimResults=false;
+ r.onresult=function(e){$("prompt").value=e.results[0][0].transcript;$("voice-status").textContent="Heard you. Review, then send."};
+ r.onerror=function(e){$("voice-status").textContent="Voice input stopped: "+e.error};
+ r.start();$("voice-status").textContent="Listening…";
+};
+$("save-plan").onclick=function(){
+ if(!lastBlueprint){addMsg("Astrid","Send a command first, then save the blueprint.");return}
+ var plans=read("arch1tech_plans",[]);
+ plans.unshift({id:"plan-"+Date.now(),name:"Astrid blueprint",job:lastBlueprint.split("\n").slice(0,3).join(" "),input:"Conversation prompt",action:lastBlueprint,result:"Reviewable agent blueprint",schedule:"On demand",tools:"Arch1tech Lab",edits:[],status:"Lab blueprint",createdAt:new Date().toISOString()});
+ store("arch1tech_plans",plans);addMsg("Astrid","Saved to My Agents on this device. Open the dashboard to review or export it.");
+};
+</script></body></html>

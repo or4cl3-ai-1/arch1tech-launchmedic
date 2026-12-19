@@ -1,0 +1,23 @@
+{
+  "name": "Arch1tech 2.0",
+  "short_name": "Arch1tech",
+  "description": "The prompt is the product. Talk to Astrid, get a working agent. Launch Medic inside.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#09090E",
+  "theme_color": "#09090E",
+  "icons": [
+    {
+      "src": "assets/arch1tech-logo.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/or4cl3-mark.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
