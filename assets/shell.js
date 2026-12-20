@@ -11,7 +11,7 @@
     {id:"home",label:"Home",href:"index.html",pages:["index.html",""]},
     {id:"astrid",label:"Astrid",href:"astrid-plan.html",pages:["astrid-plan.html","astrid.html","app.html"]},
     {id:"lab",label:"Lab",href:"lab.html",pages:["lab.html","vibecodeai.html","llm-studio.html","dataset.html","canvas.html","crewai.html","simulation.html","memory.html","marketplace.html","sigma.html","ooml.html","docs.html"]},
-    {id:"medic",label:"Medic",href:"medic.html",pages:["medic.html"]},
+    {id:"medic",label:"Medic",href:"medic.html",pages:["medic.html","migration.html"]},
     {id:"pricing",label:"Pricing",href:"pricing.html",pages:["pricing.html"]}
   ];
   var here=(location.pathname.split("/").pop()||"index.html").toLowerCase();
