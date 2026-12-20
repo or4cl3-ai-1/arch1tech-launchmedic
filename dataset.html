@@ -1,8 +1,9 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Synthetic Dataset Generator — Astrid generates training data · Arch1tech 2.0</title><meta name="description" content="Describe the model or paste a system prompt. Astrid infers use case, categories, format and size, then generates a synthetic training dataset locally: dedupe, PII scan, balance report, train/eval/test splits, datasheet, JSONL/Alpaca/ShareGPT/CSV exports. Optional BYO teacher model."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="Synthetic Dataset Generator — The prompt is the product"><meta property="og:description" content="Description in, Astrid-designed synthetic training dataset out. Labelled, deduplicated, split, datasheet included."><meta property="og:image" content="assets/arch1tech-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css">
-<style>.out{max-height:380px}table.ds{width:100%;border-collapse:collapse}table.ds td,table.ds th{padding:6px 8px;border-bottom:1px solid #2a2a3a;vertical-align:top;text-align:left}</style></head><body>
-<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="llm-studio.html">LLM Studio</a><a href="dataset.html" aria-current="page">Dataset</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
+<style>.out{max-height:380px}table.ds{width:100%;border-collapse:collapse}table.ds td,table.ds th{padding:6px 8px;border-bottom:1px solid #2a2a3a;vertical-align:top;text-align:left}</style><link rel="stylesheet" href="assets/shell.css">
+</head><body>
+<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="llm-studio.html">LLM Studio</a><a href="dataset.html" aria-current="page">Dataset</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="docs.html">Docs</a><a href="pricing.html">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
 <main>
 <div class="hero"><div class="wrap"><p class="eyebrow">Synthetic Dataset Generator · Astrid generates the training data · No API key required</p>
 <h1>Describe the model.<br><em>Astrid generates its dataset.</em></h1>
@@ -207,4 +208,5 @@ try{var req=JSON.parse(localStorage.getItem(DatasetGen.REQUEST_KEY)||"null");
   if(req){$("d-name").value=req.name||"";$("d-desc").value=req.description||"";$("d-sys").value=req.systemPrompt||"";
     $("status").textContent="Prefilled from "+(req.from||"LLM Studio")+" — generate, review, then hand it back.";}}catch(e){}
 </script>
+<script src="assets/shell.js"></script>
 </body></html>

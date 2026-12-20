@@ -1,0 +1,22 @@
+/* Arch1tech mobile app shell: slim header + bottom tab bar (mobile), top nav (desktop) */
+.tabbar{display:none}
+@media(max-width:819px){
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  header .nav{padding:8px 0}
+  header .navlinks{display:none!important}
+  header .logo img{width:38px;height:38px}
+  .tabbar{
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;
+    background:rgba(13,13,21,.96);border-top:1px solid #23232f;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .tabbar a{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-height:64px;padding:8px 2px;color:#8B95A8;text-decoration:none;
+    font-size:.72rem;font-weight:600;letter-spacing:.02em;-webkit-tap-highlight-color:transparent;
+  }
+  .tabbar a svg{width:23px;height:23px}
+  .tabbar a.active{color:#3EB8D8}
+  .tabbar a:active{color:#E8EEF4}
+}

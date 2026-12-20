@@ -1,8 +1,9 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VibeCodeAI — Design doc to builder prompt pack · Arch1tech 2.0</title><meta name="description" content="Paste a technical design document or detailed system prompt. VibeCodeAI understands it and turns it into a prompt pack for Lovable, Bolt.new, v0, Cursor or Replit. No API key required."><link rel="icon" href="assets/arch1tech-logo.jpg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#09090E"><meta property="og:title" content="VibeCodeAI — The prompt is the product"><meta property="og:description" content="Design doc in, builder-ready prompt pack out. Lovable, Bolt.new, v0, Cursor, Replit. No API key required."><meta property="og:image" content="assets/arch1tech-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/lab.css">
-<style>.prompt-block{margin:16px 0}.prompt-block .out{max-height:340px}.check{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg2);margin:9px 0}.check input{width:auto;transform:scale(1.25);margin-top:4px}.understood textarea{min-height:74px}.gap{border-left:4px solid var(--gold);padding:8px 12px;margin:8px 0;background:var(--surface2);border-radius:0 10px 10px 0}</style></head><body>
-<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html" aria-current="page">VibeCodeAI</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="index.html#pricing">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
+<style>.prompt-block{margin:16px 0}.prompt-block .out{max-height:340px}.check{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg2);margin:9px 0}.check input{width:auto;transform:scale(1.25);margin-top:4px}.understood textarea{min-height:74px}.gap{border-left:4px solid var(--gold);padding:8px 12px;margin:8px 0;background:var(--surface2);border-radius:0 10px 10px 0}</style><link rel="stylesheet" href="assets/shell.css">
+</head><body>
+<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo">Arch<span>1tech</span>&nbsp;2.0</a><nav class="navlinks"><a href="lab.html">Lab</a><a href="vibecodeai.html" aria-current="page">VibeCodeAI</a><a href="astrid.html">Astrid</a><a href="canvas.html">Canvas</a><a href="marketplace.html">Marketplace</a><a href="docs.html">Docs</a><a href="pricing.html">Pricing</a><a href="app.html">Sign in</a></nav></div></header>
 <main>
 <div class="hero"><div class="wrap"><p class="eyebrow">VibeCodeAI · No API key required</p>
 <h1>Your design doc in.<br><em>Builder-ready prompts out.</em></h1>
@@ -68,7 +69,7 @@
 <div id="prompts"></div>
 </div>
 
-<p class="notice" style="margin-top:18px"><strong>Honest beta line:</strong> Astrid's synthesis here is local — domain knowledge, document structure, and inference rules in your browser — not a cloud model reading between the lines. That is exactly why every field is shown, tagged, and editable, and why an overlap guard rewrites any 8+ word run copied from your input. Optional teacher-model refinement may come later; it is not required and no API key is needed today. If the builder gets stuck anyway, <a href="index.html#launch-medic">Launch Medic</a> does a free diagnosis inside Arch1tech.</p>
+<p class="notice" style="margin-top:18px"><strong>Honest beta line:</strong> Astrid's synthesis here is local — domain knowledge, document structure, and inference rules in your browser — not a cloud model reading between the lines. That is exactly why every field is shown, tagged, and editable, and why an overlap guard rewrites any 8+ word run copied from your input. Optional teacher-model refinement may come later; it is not required and no API key is needed today. If the builder gets stuck anyway, <a href="medic.html">Launch Medic</a> does a free diagnosis inside Arch1tech.</p>
 </div></section>
 </main>
 <footer><div class="wrap"><div class="footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark"><p><strong style="color:var(--ink)">Arch1tech 2.0</strong> by Or4cl3 AI Solutions.<br><em>The prompt is the product.</em></p></div><nav class="navlinks" style="margin:14px 0"><a href="index.html">Home</a><a href="lab.html">Lab</a><a href="vibecodeai.html">VibeCodeAI</a><a href="docs.html">Docs</a><a href="sigma.html">Σ-Matrix</a><a href="ooml.html">OOML</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav><p>Launch Medic is the supplemental offer inside Arch1tech: free diagnosis, $99 first 20 fixes, then $149.</p></div></footer>
@@ -331,4 +332,5 @@ $("save-btn").onclick=function(){
   $("save-status").textContent="Saved on this device. It now appears in My Agents on your dashboard.";
 };
 count();
-</script></body></html>
+</script><script src="assets/shell.js"></script>
+</body></html>

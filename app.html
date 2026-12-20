@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arch1tech App — Sign in | Dashboard</title>
 <link rel="icon" type="image/jpeg" href="assets/arch1tech-logo.jpg">
 <link rel="apple-touch-icon" href="assets/arch1tech-logo.jpg">
@@ -69,13 +69,14 @@ footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted)
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.loader-logo,.circuit i,#dashboard{animation:none}#loader{transition:none}}
 </style>
+<link rel="stylesheet" href="assets/shell.css">
 </head>
 <body>
 <header>
   <div class="wrap nav">
     <a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo — circuit A inside a gear">Arch<span>1tech</span>&nbsp;2.0</a>
     <nav class="navlinks">
-      <a href="index.html">Home</a><a href="index.html#astrid">Astrid free plan</a><a href="index.html#launch-medic">Launch Medic</a><a href="index.html#pricing">Pricing</a><a href="lab.html">Lab</a><a href="compare.html">Compare</a><a href="blog.html">Blog</a><a href="faq.html">FAQ</a>
+      <a href="index.html">Home</a><a href="astrid-plan.html">Astrid free plan</a><a href="medic.html">Launch Medic</a><a href="pricing.html">Pricing</a><a href="lab.html">Lab</a><a href="compare.html">Compare</a><a href="blog.html">Blog</a><a href="faq.html">FAQ</a>
       <span id="nav-auth"><a href="app.html">Sign in</a> <a class="btn smallbtn" href="app.html#signup">Get started free</a></span>
     </nav>
   </div>
@@ -105,7 +106,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted)
         <li>Launch Medic inside: free diagnosis, $99 first 20 fixes, then $149</li>
         <li>Builder-stack integrations coming: GitHub, Hugging Face, E2B, Colab, Kaggle, Unsloth</li>
       </ul>
-      <p><a href="index.html#astrid">Continue as guest — try the Astrid free plan first</a></p>
+      <p><a href="astrid-plan.html">Continue as guest — try the Astrid free plan first</a></p>
     </div>
     <div class="card">
       <div class="tabs" role="tablist">
@@ -140,7 +141,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted)
         <p class="error" id="err-si-match">No account on this device matches that email and password. Check both, or sign up — beta accounts live only in the browser where they were created.</p>
         <p style="margin-top:18px"><button type="submit" class="btn block">Sign in</button></p>
       </form>
-      <p class="small muted" style="text-align:center"><a href="index.html#astrid">Continue as guest / try Astrid free plan</a></p>
+      <p class="small muted" style="text-align:center"><a href="astrid-plan.html">Continue as guest / try Astrid free plan</a></p>
     </div>
   </div>
 </section>
@@ -163,7 +164,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted)
     <h2>My agents</h2>
     <p id="dash-agent-empty" class="muted">No saved agents yet. Astrid builds your first plan in about a minute, free.</p>
     <div id="dash-agent-list"></div>
-    <p style="margin-top:16px"><a class="btn" href="index.html#astrid">Create an agent with Astrid</a></p>
+    <p style="margin-top:16px"><a class="btn" href="astrid-plan.html">Create an agent with Astrid</a></p>
   </div>
 
   <div class="grid grid2" style="margin-bottom:16px">
@@ -171,7 +172,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted)
       <h2>Launch Medic</h2>
       <p class="muted">Your existing app, fixed. Free diagnosis first, price confirmed before payment: $99 launch promotion for the first 20 customers, then $149. Rescue Plus $195.</p>
       <div id="dash-medic-list"></div>
-      <p><a class="btn secondary" href="index.html#launch-medic">Get a free diagnosis</a></p>
+      <p><a class="btn secondary" href="medic.html">Get a free diagnosis</a></p>
     </div>
     <div class="card">
       <h2>Upgrade</h2>
@@ -182,7 +183,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted)
         <button type="button" data-buy="founders250">Founders $250</button>
         <button type="button" data-buy="customBuild">Custom $149</button>
       </div>
-      <p class="small muted" style="margin-top:12px"><a href="index.html#pricing">Compare plans</a></p>
+      <p class="small muted" style="margin-top:12px"><a href="pricing.html">Compare plans</a></p>
     </div>
   </div>
 
@@ -475,5 +476,6 @@ if(location.hash==="#signin")setTab("signin");else setTab("signup");
 if(currentUser()){enterDashboard(true);}
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+<script src="assets/shell.js"></script>
 </body>
 </html>

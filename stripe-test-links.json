@@ -1,0 +1,79 @@
+{
+  "starter15": {
+    "name": "Arch1tech Starter",
+    "amount_cents": 1500,
+    "interval": "month",
+    "limit": null,
+    "product_id": "prod_VqMdabUg9f0OzN",
+    "price_id": "price_1UofuFCNzl6cArE7WkGLdP5G",
+    "payment_link_id": "plink_1UofuHCNzl6cArE7PbzHXdJy",
+    "url": "https://buy.stripe.com/test_14AeVc8skahB8XM9C6cZa00",
+    "link_raw": null
+  },
+  "pro30": {
+    "name": "Arch1tech Pro",
+    "amount_cents": 3000,
+    "interval": "month",
+    "limit": null,
+    "product_id": "prod_VqMdyx8Wz7EN2T",
+    "price_id": "price_1UofuKCNzl6cArE7wUiCDrlz",
+    "payment_link_id": "plink_1UofuLCNzl6cArE7bsBIFr1t",
+    "url": "https://buy.stripe.com/test_7sY8wOcIA1L58XM7tYcZa01",
+    "link_raw": null
+  },
+  "founders250": {
+    "name": "Arch1tech Founders Pass",
+    "amount_cents": 25000,
+    "interval": null,
+    "limit": 25,
+    "product_id": "prod_VqMdrKI2W5zcHZ",
+    "price_id": "price_1UofuPCNzl6cArE7QwuQ4zGA",
+    "payment_link_id": "plink_1UofuQCNzl6cArE7Cu230WAL",
+    "url": "https://buy.stripe.com/test_00wdR86kc9dxde2eWqcZa02",
+    "link_raw": null
+  },
+  "customBuild": {
+    "name": "Arch1tech Custom Build",
+    "amount_cents": 14900,
+    "interval": null,
+    "limit": null,
+    "product_id": "prod_VqMdEAHLy7cJfU",
+    "price_id": "price_1UofuTCNzl6cArE7YpZjN4aD",
+    "payment_link_id": "plink_1UofuVCNzl6cArE7Ue8CY6zO",
+    "url": "https://buy.stripe.com/test_28EcN49wocpJ1vkdSmcZa03",
+    "link_raw": null
+  },
+  "launchFix99": {
+    "name": "Launch Medic Launch Fix",
+    "amount_cents": 9900,
+    "interval": null,
+    "limit": 20,
+    "product_id": "prod_VqMdf9w5sEA9G5",
+    "price_id": "price_1UofuYCNzl6cArE7YJXkebAw",
+    "payment_link_id": "plink_1UofuaCNzl6cArE7h5JkuXBV",
+    "url": "https://buy.stripe.com/test_eVq14m3809dx2zo8y2cZa04",
+    "link_raw": null
+  },
+  "launchRescue149": {
+    "name": "Launch Medic Launch Rescue",
+    "amount_cents": 14900,
+    "interval": null,
+    "limit": null,
+    "product_id": "prod_VqMdoKm8VNdMCp",
+    "price_id": "price_1UofudCNzl6cArE7ih9V1DOm",
+    "payment_link_id": "plink_1UofufCNzl6cArE7Ny5Dvlk8",
+    "url": "https://buy.stripe.com/test_8x28wOeQIblFb5U9C6cZa05",
+    "link_raw": null
+  },
+  "rescuePlus195": {
+    "name": "Launch Medic Rescue Plus",
+    "amount_cents": 19500,
+    "interval": null,
+    "limit": null,
+    "product_id": "prod_VqMdhY2EyAkioH",
+    "price_id": "price_1UofuiCNzl6cArE7ottF4qda",
+    "payment_link_id": "plink_1UofujCNzl6cArE7TVRr3zSo",
+    "url": "https://buy.stripe.com/test_eVqfZg7og61l4HwbKecZa06",
+    "link_raw": null
+  }
+}

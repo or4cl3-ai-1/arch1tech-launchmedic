@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Launch Medic — We fix your stuck AI-built app | Free diagnosis</title>
+<link rel="icon" type="image/jpeg" href="assets/arch1tech-logo.jpg">
+<link rel="apple-touch-icon" href="assets/arch1tech-logo.jpg">
+<meta property="og:title" content="Launch Medic — We fix your stuck AI-built app | Free diagnosis">
+<meta property="og:description" content="Launch Medic, inside Arch1tech, fixes stuck Bolt, Lovable, Replit, v0 and Cursor apps. Free diagnosis, $99 for the first 20 fixes then $149, Rescue Plus $195.">
+<meta property="og:image" content="assets/arch1tech-logo.jpg">
+<meta name="theme-color" content="#09090E">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<meta name="description" content="Launch Medic, inside Arch1tech, fixes stuck Bolt, Lovable, Replit, v0 and Cursor apps. Free diagnosis, $99 for the first 20 fixes then $149, Rescue Plus $195.">
+<style>
+/* Or4cl3 brand kit tokens: spectral dark theme */
+:root{--bg:#09090E;--bg2:#0D0D15;--surface:#14141C;--surface2:#1B1B26;--line:#23232f;--ink:#E8EEF4;--muted:#8B95A8;--cyan:#3EB8D8;--violet:#6B5FD4;--pink:#C45B9A;--gold:#D4A05A;--grad:linear-gradient(100deg,var(--cyan),var(--violet) 62%,var(--pink));--warn:#1B1B26;--warn-line:#D4A05A}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+a{color:var(--cyan)}h1,h2,h3{line-height:1.15;margin:0 0 .5rem;color:var(--ink)}h1{font-size:2.3rem;letter-spacing:-.02em;font-weight:700}h1 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}h2{font-size:1.6rem;letter-spacing:-.01em}h3{font-size:1.05rem}p{margin:.4rem 0 1rem}.muted{color:var(--muted)}.small{font-size:.88rem}
+.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+header{background:rgba(9,9,14,.94);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;backdrop-filter:blur(8px)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0}
+.logo{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.02em;color:var(--ink);text-decoration:none;font-size:1.08rem}
+.logo img{width:46px;height:46px;object-fit:cover;object-position:center 32%;border-radius:10px;border:1px solid var(--line);background:#000}
+.logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.navlinks{display:flex;gap:16px;flex-wrap:wrap}.navlinks a{color:var(--muted);text-decoration:none;font-size:.93rem}.navlinks a:hover{color:var(--cyan)}
+.hero{background:radial-gradient(720px 380px at 82% 8%,rgba(107,95,212,.28),transparent 62%),radial-gradient(620px 340px at 8% 0%,rgba(62,184,216,.18),transparent 60%),linear-gradient(160deg,var(--bg) 0%,var(--bg2) 100%);padding:52px 0 46px;border-bottom:1px solid var(--line)}
+.hero-grid{display:grid;gap:28px;align-items:center}
+.hero-logo{width:min(340px,82vw);aspect-ratio:1;object-fit:cover;border-radius:22px;border:1px solid var(--line);box-shadow:0 24px 70px rgba(107,95,212,.28);justify-self:center;background:#000}
+.hero p.lede{font-size:1.13rem;color:#C7D2E0;max-width:720px}
+.tag{display:inline-block;border:1px solid var(--line);background:var(--surface);color:var(--cyan);border-radius:999px;padding:5px 13px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:16px}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin:0 0 8px}
+.btn{display:inline-block;background:var(--grad);color:#fff;border:0;border-radius:10px;padding:13px 20px;font-weight:700;font-size:1rem;cursor:pointer;text-decoration:none;text-align:center;box-shadow:0 8px 26px rgba(107,95,212,.32)}
+.btn:hover{filter:brightness(1.12)}.btn.secondary{background:transparent;border:1.5px solid var(--violet);color:var(--ink);box-shadow:none}.btn.secondary:hover{border-color:var(--cyan);filter:none}
+.btn.light{background:var(--surface2);color:var(--ink);border:1.5px solid var(--line);box-shadow:none}.btn.light:hover{border-color:var(--cyan);filter:none}.btn.block{display:block;width:100%}.btn:disabled{opacity:.55;cursor:not-allowed}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+section{padding:46px 0}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 10px 34px rgba(0,0,0,.32)}
+.grid{display:grid;gap:16px}.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}
+@media(min-width:820px){.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr 1fr 1fr}h1{font-size:3rem}.hero-grid{grid-template-columns:1.25fr .75fr}}
+.price{font-size:1.9rem;font-weight:700}.price small{font-size:.95rem;color:var(--muted);font-weight:500}
+.scope{font-weight:600;color:var(--cyan)}
+ul{margin:.4rem 0 1rem;padding-left:1.15rem}li{margin:.3rem 0}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input,select,textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:var(--bg2);color:var(--ink)}
+textarea{min-height:96px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid var(--cyan);border-color:transparent}
+.error{color:#ff9db1;font-size:.9rem;margin-top:4px;display:none}
+.banner{display:none;border-radius:12px;padding:16px 18px;margin:18px 0;border:1.5px solid var(--cyan);background:var(--surface)}
+.banner.show{display:block}.notice{background:var(--warn);border:1.5px solid var(--warn-line);border-radius:12px;padding:14px 16px}
+.steps{counter-reset:step}.step{display:flex;gap:14px;margin:16px 0}.stepnum{flex:0 0 34px;height:34px;border-radius:50%;background:var(--grad);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:10px 0}summary{font-weight:600;cursor:pointer}
+.plan-out{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);color:#C7D2E0;border-radius:12px;padding:18px;font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;overflow:auto}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600;background:var(--surface2);color:var(--cyan);border:1px solid var(--violet)}
+.pill.grey{background:var(--surface2);color:var(--muted);border-color:var(--line)}
+.agent-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0;background:var(--surface)}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap}.rowbtns button{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:7px 12px;font:inherit;font-size:.9rem;cursor:pointer}
+footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--muted);padding:36px 0}footer a{color:var(--cyan)}
+.footer-brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.footer-brand img{width:72px;height:72px;object-fit:cover;border-radius:50%;border:1px solid var(--line);background:#000}
+.progress{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:10px 0 4px}.progress>div{height:100%;background:var(--grad);width:0;transition:width .25s}
+.hidden{display:none!important}
+
+.hero-compact{padding:34px 0 26px}.hero-compact .hero-logo{width:min(190px,52vw)}
+.door{display:block;text-decoration:none;color:var(--ink)}.door h2{font-size:1.35rem}.door .go{color:var(--cyan);font-weight:700}
+.tile{display:block;text-decoration:none;color:var(--ink);padding:18px}.tile h3{color:var(--cyan)}
+.price-strip{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+section.tight{padding:26px 0}
+</style>
+<link rel="stylesheet" href="assets/shell.css">
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="index.html"><img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo — circuit A inside a gear">Arch<span>1tech</span>&nbsp;2.0</a>
+    <nav class="navlinks">
+      <a href="astrid-plan.html">Astrid free plan</a>
+      <a href="medic.html">Launch Medic</a>
+      <a href="pricing.html">Pricing</a>
+      <a href="vibecodeai.html">VibeCodeAI</a>
+      <a href="lab.html">Lab</a>
+      <a href="compare.html">Compare</a>
+      <a href="blog.html">Blog</a>
+      <a href="faq.html">FAQ</a>
+      <a href="app.html">Sign in</a>
+      <a class="btn" style="padding:8px 14px;font-size:.92rem" href="app.html#signup">Get started free</a>
+    </nav>
+  </div>
+</header>
+<main id="top">
+
+<div class="hero hero-compact"><div class="wrap">
+  <span class="tag">Launch Medic · Inside Arch1tech</span>
+  <h1>Your AI-built app is stuck. <em>We fix it.</em></h1>
+  <p class="lede">Free diagnosis first. Nothing is paid until we confirm we can fix it and confirm your price.</p>
+  <div id="purchase-banner" class="banner" role="status"></div><div id="checkout-banner" class="banner" role="status"></div>
+</div></div>
+<section id="launch-medic" style="background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+  <div class="wrap">
+    <p class="eyebrow">Launch Medic · Inside Arch1tech</p><h2>Launch Medic: your AI-built app is stuck. We fix it.</h2>
+    <p class="muted">Supplemental offer inside Arch1tech, for founders blocked before launch. Free diagnosis first. Nothing is paid until we confirm we can fix it and confirm your price — $99 launch promotion for the first 20 customers, then $149, Rescue Plus $195. No bait-and-switch.</p>
+    <div class="grid grid2">
+      <div>
+        <h3>What we fix</h3>
+        <ul>
+          <li>Login and auth loops, redirect errors</li>
+          <li>Stripe payments and checkout</li>
+          <li>Deploy and hosting</li>
+          <li>Database connection</li>
+          <li>The one bug blocking launch</li>
+        </ul>
+        <div class="card" style="margin-top:14px">
+          <p><span class="pill">Example diagnosis</span></p>
+          <p><strong>Problem:</strong> Google sign-in loops back to the login page.</p>
+          <p><strong>Likely cause:</strong> Auth redirect URL still points at the preview address instead of the live domain.</p>
+          <p><strong>Fix:</strong> Update the redirect and site URL settings, then retest sign-in end to end.</p>
+          <p class="small muted">Illustrative example only. Your diagnosis is based on what you send us.</p>
+        </div>
+        <h3 style="margin-top:20px">How it works</h3>
+        <div class="steps">
+          <div class="step"><div class="stepnum">1</div><div><strong>Send the free diagnosis form.</strong><br><span class="muted">What you built it with, what is broken, a link or the error message.</span></div></div>
+          <div class="step"><div class="stepnum">2</div><div><strong>Hear if it is fixable, and the exact price.</strong><br><span class="muted">Diagnosis confirms $99 launch slot, $149, or $195 before anyone pays. If we cannot fix it, you pay nothing.</span></div></div>
+          <div class="step"><div class="stepnum">3</div><div><strong>Approve, we fix and ship.</strong><br><span class="muted">Standard fix in 48 hours, tested, with a short summary of what changed. Every fix is reviewed and shipped by hand.</span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Free diagnosis</h3>
+        <form id="diagnosis-form" novalidate>
+          <label for="d-built">What did you build it with?</label>
+          <select id="d-built">
+            <option value="">Choose one</option>
+            <option>Bolt</option><option>Lovable</option><option>Replit</option>
+            <option>v0</option><option>Cursor</option><option>Other</option>
+          </select>
+          <p class="error" id="err-built">Choose what you built it with.</p>
+          <label for="d-category">What is broken?</label>
+          <select id="d-category">
+            <option value="">Choose one</option>
+            <option>Login / auth</option><option>Stripe payments</option>
+            <option>Deploy / hosting</option><option>Database connection</option>
+            <option>One launch-blocking bug</option><option>Not sure</option>
+          </select>
+          <p class="error" id="err-category">Choose the closest category.</p>
+          <label for="d-desc">Describe the problem</label>
+          <textarea id="d-desc" placeholder="What happens, what you expected, and when it started."></textarea>
+          <p class="error" id="err-desc">Give us a short description.</p>
+          <label for="d-link">App link or error message (optional)</label>
+          <input id="d-link" type="text" placeholder="https://your-app.example or paste the error">
+          <label for="d-email">Your email</label>
+          <input id="d-email" type="email" placeholder="you@example.com" autocomplete="email">
+          <p class="error" id="err-email">Enter a valid email so we can send the diagnosis.</p>
+          <div style="height:14px"></div>
+          <button type="submit" class="btn block">Request free diagnosis</button>
+          <p class="small muted">Submitting opens a pre-filled email to us from your mail app and saves a copy on this device. No card, no payment at this step.</p>
+        </form>
+        <div id="diagnosis-done" class="banner" role="status"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="tight"><div class="wrap">
+  <h2>Launch Medic prices</h2>
+  <div class="grid grid3">
+    <div class="card"><h3>Launch Fix</h3><p class="price">$99<small> first 20</small></p><p class="muted">Launch promotion, then $149. Standard fix shipped in 48 hours.</p><button type="button" class="btn block" data-buy="launchFix99">Pay $99 (after diagnosis)</button></div>
+    <div class="card"><h3>Launch Rescue</h3><p class="price">$149</p><p class="muted">Your existing app, fixed, including deploy check. 48 hours.</p><button type="button" class="btn block" data-buy="launchRescue149">Pay $149 (after diagnosis)</button></div>
+    <div class="card"><h3>Rescue Plus</h3><p class="price">$195</p><p class="muted">Fix plus auth, Stripe and deploy checks. 72 hours.</p><button type="button" class="btn block" data-buy="rescuePlus195">Pay $195 (after diagnosis)</button></div>
+  </div>
+  <h2 style="margin-top:28px">Questions</h2>
+  <details><summary>Do I pay before the diagnosis?</summary><p>No. The diagnosis is free. We confirm whether we can fix it and confirm the exact price ($99 launch slot, $149, or $195) before anyone pays. No bait-and-switch.</p></details><details><summary>Which tools do you support for Launch Medic?</summary><p>Apps built with Bolt, Lovable, Replit, v0 and Cursor, plus other AI builders on a case-by-case basis in the free diagnosis.</p></details><details><summary>What if you cannot fix it?</summary><p>Then you pay nothing for the diagnosis, and we tell you plainly what we found and what your options are.</p></details><details><summary>Custom build vs Launch Medic — both say $149. What is the difference?</summary><p>Custom build ($149) is a new agent, built for you by Or4cl3 and delivered within 7 days. Launch Medic ($149 after the $99 launch promotion for the first 20 customers) is your existing app, fixed, with the standard fix shipped in 48 hours. Rescue Plus is $195 with auth, Stripe and deploy checks in 72 hours.</p></details><details><summary>Does software do the fix?</summary><p>Every fix is reviewed and shipped by hand. Tools assist; a person is accountable for what ships.</p></details>
+</div></section>
+
+</main>
+<footer>
+  <div class="wrap">
+    <div class="footer-brand"><img src="assets/or4cl3-mark.png" alt="Or4cl3 mark — dual-profile brain disc"><p style="margin:0"><strong style="color:var(--ink)">Arch1tech 2.0</strong> by Or4cl3 AI Solutions.<br><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:1.15rem;color:#C7D2E0">The prompt is the product.</span></p></div>
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin:14px 0"><a href="index.html">Home</a><a href="astrid-plan.html">Astrid</a><a href="medic.html">Launch Medic</a><a href="pricing.html">Pricing</a><a href="faq.html">FAQ</a><a href="lab.html">Lab</a>
+      <a href="compare.html">Compare</a><a href="blog.html">Blog</a><a href="roadmap.html">Roadmap</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+    <p>Contact: <a href="mailto:dgroves003@gmail.com">dgroves003@gmail.com</a></p>
+    <p class="small">Launch Medic is a supplemental offer inside Arch1tech. Free diagnosis first; price confirmed before payment. No outcome is promised in advance; scope is confirmed in writing before work begins.</p>
+  </div>
+</footer>
+<script>
+/* ============================================================
+   CONFIG — Dustin: paste Stripe Payment Links here.
+   Create them in Stripe (test mode first), then paste each
+   https://buy.stripe.com/... link between the quotes.
+   Leave a slot empty and its button honestly routes to the
+   diagnosis/contact flow instead of a dead checkout.
+   Never put secret keys (sk_...) in this file.
+   ============================================================ */
+var CONFIG = {
+  contactEmail: "dgroves003@gmail.com",
+  stripePaymentLinks: {
+    starter15: "https://buy.stripe.com/14AeVc8skahB8XM9C6cZa00",          /* $15/month recurring subscription */
+    pro30: "https://buy.stripe.com/7sY8wOcIA1L58XM7tYcZa01",              /* $30/month recurring subscription */
+    founders250: "https://buy.stripe.com/00wdR86kc9dxde2eWqcZa02",        /* $250 one-time Founders Pass, limit quantity to 25 in Stripe */
+    customBuild: "https://buy.stripe.com/28EcN49wocpJ1vkdSmcZa03",        /* $149 one-time, new agent built for you, 7 days */
+    launchFix99: "https://buy.stripe.com/eVq14m3809dx2zo8y2cZa04",        /* $99 one-time, Launch Medic first 20 */
+    launchRescue149: "https://buy.stripe.com/8x28wOeQIblFb5U9C6cZa05",    /* $149 one-time, Launch Medic standard */
+    rescuePlus195: "https://buy.stripe.com/eVqfZg7og61l4HwbKecZa06"       /* $195 one-time, Rescue Plus */
+  }
+};
+var TIER_LABELS = {
+  starter15: "Arch1tech Starter ($15/month)",
+  pro30: "Arch1tech Pro ($30/month)",
+  founders250: "Arch1tech Founders Pass ($250 one-time, limited to 25)",
+  customBuild: "Custom build ($149, a new agent, built for you)",
+  launchFix99: "Launch Medic launch fix ($99, your existing app, fixed)",
+  launchRescue149: "Launch Rescue ($149, your existing app, fixed)",
+  rescuePlus195: "Rescue Plus ($195, your existing app, fixed)"
+};
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function store(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch(e){}}
+function read(key,fallback){try{var v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(e){return fallback;}}
+
+/* ---------- Purchased banner (?purchased=<tier>) ---------- */
+(function(){
+  var m=/[?&]purchased=([A-Za-z0-9_-]+)/.exec(location.search);
+  if(!m)return;
+  var label=TIER_LABELS[m[1]]||m[1];
+  var b=$("purchase-banner");
+  b.innerHTML="<strong>Payment received — thank you.</strong><br>You purchased: "+esc(label)+". A confirmation email is on its way from Stripe. Next step: reply to <a href=\"mailto:"+CONFIG.contactEmail+"\">"+CONFIG.contactEmail+"</a> with your agent plan or app details so we can start. Custom builds are delivered within 7 days; standard Launch Medic fixes ship in 48 hours from go-ahead.";
+  b.classList.add("show");
+})();
+
+/* ---------- Stripe-ready buy buttons ---------- */
+function buy(tier){
+  var link=(CONFIG.stripePaymentLinks[tier]||"").trim();
+  if(link){window.location.href=link;return;}
+  var b=$("checkout-banner");
+  b.innerHTML="<strong>Checkout for "+esc(TIER_LABELS[tier]||tier)+" is opening soon.</strong><br>Online payment is not switched on yet, so there is no card form here. To start now, request an invoice: <a href=\"mailto:"+CONFIG.contactEmail+"?subject="+encodeURIComponent("Invoice request: "+(TIER_LABELS[tier]||tier))+"\">email "+CONFIG.contactEmail+"</a> and we will confirm scope and price in writing before any payment. For Launch Medic, start with the <a href=\"medic.html\">free diagnosis</a> — price is confirmed before anyone pays.";
+  b.classList.add("show");
+  b.scrollIntoView({behavior:"smooth",block:"center"});
+}
+document.querySelectorAll("[data-buy]").forEach(function(btn){
+  btn.addEventListener("click",function(){buy(btn.getAttribute("data-buy"));});
+});
+
+
+/* ---------- Launch Medic diagnosis form ---------- */
+$("diagnosis-form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var built=$("d-built").value, category=$("d-category").value,
+      desc=$("d-desc").value.trim(), link=$("d-link").value.trim(),
+      email=$("d-email").value.trim();
+  var ok=true;
+  function check(cond,id){$(id).style.display=cond?"none":"block";if(!cond)ok=false;}
+  check(!!built,"err-built");
+  check(!!category,"err-category");
+  check(desc.length>=10,"err-desc");
+  check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),"err-email");
+  if(!ok)return;
+  var lead={builtWith:built,category:category,description:desc,linkOrError:link,email:email,createdAt:new Date().toISOString(),source:"Launch Medic free diagnosis"};
+  var leads=read("launchmedic_leads",[]);leads.unshift(lead);store("launchmedic_leads",leads);
+  var subject="Launch Medic free diagnosis — "+built+" / "+category;
+  var body="Built with: "+built+"\nWhat is broken: "+category+"\n\nDescription:\n"+desc+"\n\nApp link or error:\n"+(link||"(none provided)")+"\n\nReply to: "+email+"\n\nI understand: free diagnosis first, price confirmed before payment ($99 launch promotion for the first 20 customers, then $149, Rescue Plus $195).";
+  window.location.href="mailto:"+CONFIG.contactEmail+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+  var done=$("diagnosis-done");
+  done.innerHTML="<strong>Diagnosis requested — thank you.</strong><br>Your mail app should open with the request pre-filled; press send to deliver it to "+CONFIG.contactEmail+". A copy was saved on this device.<br><br><strong>What happens next:</strong> we review what you sent, reply by email with whether it is fixable, and confirm the exact price before any payment — $99 launch slot, $149, or $195. If we cannot fix it, you pay nothing. Standard fix ships in 48 hours from your go-ahead.";
+  done.classList.add("show");
+  done.scrollIntoView({behavior:"smooth",block:"center"});
+});
+</script>
+<script src="assets/shell.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+</body>
+</html>
