@@ -1,102 +1,135 @@
-# Arch1tech 2.0 / Launch Medic — publish-ready site
+<div align="center">
 
-One company, two doors. Arch1tech is the product ("The prompt is the product" — talk to Astrid, get a working agent). Launch Medic is the supplemental offer inside Arch1tech for stuck AI-built apps.
+<img src="assets/arch1tech-logo.jpg" alt="Arch1tech logo" width="180" />
 
-Multi-page mobile-first static app (restructured 2026-12-20: short homepage, dedicated Astrid/Pricing/Launch Medic pages, bottom tab bar on phones via `assets/shell.css` + `assets/shell.js`). No build step, no backend. Works on any static host — upload all `.html` files and the `assets/` folder together.
+# Arch1tech 2.0
 
-## Brand (Or4cl3 kit)
+**The prompt is the product.** Talk to Astrid, get a working agent.
 
-Follows Dustin's supplied logos and Or4cl3 Brand Identity Kit. Assets used as-is, never redrawn:
+[Live site](https://or4cl3-ai-1.github.io/arch1tech-launchmedic/) ·
+[Pricing](https://or4cl3-ai-1.github.io/arch1tech-launchmedic/pricing.html) ·
+[Launch Medic](https://or4cl3-ai-1.github.io/arch1tech-launchmedic/medic.html) ·
+[Migration rescue](https://or4cl3-ai-1.github.io/arch1tech-launchmedic/migration.html)
 
-- `assets/arch1tech-logo.jpg` — Arch1tech circuit-A-in-gear logo, cyan-to-violet gradient. Header lockup, hero, favicon, og:image.
-- `assets/or4cl3-mark.png` — Or4cl3 dual-profile brain disc. Footer with "by Or4cl3 AI Solutions".
+*Arch1tech by Or4cl3 AI Solutions*
 
-Kit tokens used: backgrounds `#09090E` / `#0D0D15` / `#14141C` / `#1B1B26`; spectral cyan `#3EB8D8`, violet `#6B5FD4`, pink `#C45B9A`, gold `#D4A05A`; text `#E8EEF4`, muted `#8B95A8`. Typography: IBM Plex Sans body, IBM Plex Mono eyebrow labels, Instrument Serif italic display accents (Google Fonts with system fallbacks). Tagline: "The prompt is the product."
+</div>
 
-## What's in it
+---
 
-- Mobile-first landing page in the Or4cl3 spectral dark brand theme, no fake testimonials, logos, or customer details. The sample diagnosis card is labelled "Example diagnosis" with no invented email, request number, city, or time.
-- **Astrid free-plan flow:** six guided questions (job, what comes in, what should happen, result, schedule, tools) generate a real agent plan in the browser in about a minute, no account or card. Plans save to `localStorage`, appear in the "My agents" dashboard with job, created date and status, and can be deleted or exported as JSON. "Change it by chatting" appends the instruction and regenerates the plan. Labelled beta/local — it does not claim live autonomous agents run server-side.
-- **Launch Medic free diagnosis form:** built-with (Bolt/Lovable/Replit/v0/Cursor/other), broken category, description, link/error, email. Validates, saves the lead to `localStorage`, and opens a pre-filled email to dgroves003@gmail.com as the capture route. Confirmation states what happens next and that price is confirmed before payment.
-- **Stripe-ready checkout:** `CONFIG` object at the top of the script with seven empty Payment Link slots. Buttons use the link when present; when empty they honestly route to invoice/diagnosis flow ("checkout opening soon"), never a dead button or fake card form. `?purchased=<tier>` success banner is built in. No secret keys, no card fields anywhere.
-- Pricing at a glance, how-it-works for both doors, FAQ, Or4cl3 AI Solutions footer, contact email.
-- No Instagram automation promise, no guaranteed reliability/revenue/time-saved claims. Wording used: "Every fix is reviewed and shipped by hand."
+Arch1tech is a mobile-first, multi-page web app for people who want an AI agent without
+learning a builder canvas. You describe the job in plain language; **Astrid**, the built-in
+architect, turns that description into a complete, editable agent plan. **Launch Medic** is the
+supplemental offer inside Arch1tech for the opposite problem: an existing AI-built app
+(Lovable, Bolt, Replit, v0, Cursor) that is stuck, broken, or stranded on a builder that is
+shutting down.
 
-### Prices (exact)
+One company, two doors:
 
-| Offer | Price | Scope label |
+- **Arch1tech** — a new agent, built for you.
+- **Launch Medic** — your existing app, fixed.
+
+## What's live
+
+| Page | What it does |
+|---|---|
+| [`index.html`](index.html) | Short homepage, mobile app shell with bottom tab bar |
+| [`astrid-plan.html`](astrid-plan.html) | Astrid's six-question flow: describe the job, get an agent plan you can edit, save, and export |
+| [`pricing.html`](pricing.html) | Full pricing with live Stripe checkout |
+| [`medic.html`](medic.html) | Launch Medic: free diagnosis form for stuck AI-built apps |
+| [`migration.html`](migration.html) | Shutdown-migration rescue for apps stranded on closing builders, with export checklist |
+| [`lab.html`](lab.html) | The Lab: builder tools (below) |
+| [`app.html`](app.html) | Sign-up / sign-in and dashboard (beta, browser-local accounts) |
+| [`compare.html`](compare.html) | Honest comparison against Lindy, Gumloop, Relevance, and Tasklet |
+| [`faq.html`](faq.html) · [`blog.html`](blog.html) · [`roadmap.html`](roadmap.html) | FAQ, writing, and what's coming next |
+
+### The Lab
+
+- **VibeCodeAI** ([`vibecodeai.html`](vibecodeai.html)) — paste a design doc or description;
+  Astrid fills a complete, editable spec form, then generates builder-ready prompt packs for
+  Lovable, Bolt.new, v0, Cursor, and Replit, including sequenced build prompts and fix-it prompts.
+- **Custom LLM Studio** ([`llm-studio.html`](llm-studio.html)) — describe the model you want;
+  Astrid infers the technical details and fills the full form, then packages a ready-to-run
+  Colab notebook. Benchmarks are measured in the notebook against a baseline — no invented
+  numbers. Includes a Hugging Face import-to-finish audit for incomplete model repos.
+- **Synthetic Dataset Generator** ([`dataset.html`](dataset.html)) — describe the dataset;
+  Astrid infers the schema, generates locally with dedupe and PII scanning, and exports
+  JSONL, Alpaca, ShareGPT, or CSV with train/validation/test splits and a datasheet.
+
+The Astrid rule across every tool: **description in → complete visible form first → output
+regenerates from the form.** Nothing is generated from raw input behind your back, and every
+field is tagged as coming from your input, inferred, or a decision you can change.
+
+## Pricing
+
+| Offer | Price | Notes |
 |---|---|---|
-| Arch1tech Free | $0 forever | Astrid agent plan, 1 saved agent, daily digest, changes by chatting, BYO keys, no card; GitHub/Colab/Kaggle export coming |
-| Arch1tech Starter | $15/month | 3 agents, scheduled runs, email notices; Hugging Face deploy + E2B test runs coming |
-| Arch1tech Pro | $30/month | Unlimited agent plans, highest run allowance, API-key connections, priority support, custom-build discount; Unsloth recipes coming |
-| Founders Pass | $250 one-time, limited to 25 | Pro tier for life of product, fair-use run cap; custom builds/Launch Medic not included |
-| Custom build | $149 one-time, delivered within 7 days | A new agent, built for you |
-| Launch Medic | $99 launch promotion for first 20 customers, then $149; standard fix 48 hours | Your existing app, fixed |
-| Rescue Plus | $195, 72 hours | Your existing app, fixed + auth/Stripe/deploy checks |
+| Arch1tech Free | $0 forever | Astrid agent plan, saved agents, no card required |
+| Arch1tech Starter | $15/month | More agents and scheduled runs |
+| Arch1tech Pro | $30/month | Unlimited agent plans, priority support |
+| Founders Pass | $250 one-time | Pro for the life of the product, limited to 25 |
+| Custom build | $149 | A new agent, built for you, delivered within 7 days |
+| Launch Medic fix | $99 first 20, then $149 | Your existing app, fixed; free diagnosis first, price confirmed before you pay |
+| Rescue Plus | $195 | Fix plus auth, Stripe, and deploy checks |
 
-The scope line appears wherever both $149 prices appear.
+Checkout is live through Stripe Payment Links wired into [`pricing.html`](pricing.html).
+If we can't fix your app, you pay nothing. Every fix is reviewed and shipped by hand.
 
-## Publish free on GitHub Pages
+## How it's built
 
-Dustin's go-ahead first — nothing here publishes itself.
+- **No build step, no backend, no framework.** Plain HTML, CSS, and JavaScript, deployable to
+  any static host by uploading the `.html` files and the `assets/` folder together.
+- **Mobile-first app shell** — sticky bottom tab bar (Home / Astrid / Lab / Medic / Pricing)
+  via `assets/shell.css` and `assets/shell.js`, plus a PWA manifest and service worker
+  (`manifest.json`, `sw.js`) so it installs like an app.
+- **Brand** — supplied Arch1tech and Or4cl3 artwork used as-is (`assets/arch1tech-logo.jpg`,
+  `assets/or4cl3-mark.png`), Or4cl3 spectral palette: backgrounds `#09090E`–`#1B1B26`,
+  cyan `#3EB8D8`, violet `#6B5FD4`, pink `#C45B9A`, gold `#D4A05A`; IBM Plex Sans/Mono with
+  Instrument Serif display accents.
+- **Honesty constraints** — no fake testimonials, logos, customer counts, or benchmark claims.
+  Sample content is labelled as an example. Integrations that aren't live yet are labelled
+  "Coming" (see [`INTEGRATIONS-ROADMAP.md`](INTEGRATIONS-ROADMAP.md): GitHub export →
+  Hugging Face → E2B sandbox → Colab/Kaggle → Unsloth, bring-your-own scoped tokens only).
+  Accounts are currently browser-local beta; agent plans save to `localStorage`.
 
-1. Create a GitHub repo, e.g. `arch1tech` (or reuse an existing repo you control).
-2. Upload `index.html` and the `assets/` folder to the repo root (Add file → Upload files, works from a phone browser) and commit.
-3. Repo **Settings → Pages → Build and deployment**: Source = "Deploy from a branch", Branch = `main`, folder = `/ (root)`. Save.
-4. Wait a minute; the site is live at `https://<username>.github.io/<repo>/`.
-5. Open it on your phone. Test Astrid end to end, submit a test diagnosis to yourself, tap every buy button.
-6. Optional later: custom domain in Settings → Pages, then update Stripe link redirect URLs.
+## Run it locally
 
-## Stripe Payment Links — Dustin's step
+```bash
+git clone https://github.com/or4cl3-ai-1/arch1tech-launchmedic.git
+cd arch1tech-launchmedic
+python3 -m http.server 8000
+# open http://localhost:8000
+```
 
-Account creation, identity verification, and bank details are Dustin's steps only. Never share secret keys (`sk_...`) with anyone or paste them into this site.
+No dependencies to install. A static server is recommended over `file://` so the service
+worker and relative paths behave as they do in production.
 
-1. Create a Stripe account at stripe.com and complete identity + bank setup so payouts can land.
-2. Stay in **test mode** first (toggle in the Stripe dashboard).
-3. **Payment Links → Create payment link**, seven links:
-   - `Arch1tech Starter` — $15, **recurring monthly** (subscription). Slot: `starter15`
-   - `Arch1tech Pro` — $30, **recurring monthly** (subscription). Slot: `pro30`
-   - `Arch1tech Founders Pass` — $250 one-time. Slot: `founders250`. **Set the quantity limit to 25** (Payment Link → limit number of payments / inventory) so only 25 passes can sell.
-   - `Arch1tech custom build` — $149 one-time. Slot: `customBuild`
-   - `Launch Medic launch fix` — $99 one-time. Slot: `launchFix99`
-   - `Launch Medic Launch Rescue` — $149 one-time. Slot: `launchRescue149`
-   - `Launch Medic Rescue Plus` — $195 one-time. Slot: `rescuePlus195`
-4. For each link, set the after-payment redirect to your published URL plus the tier, e.g. `https://<username>.github.io/<repo>/?purchased=customBuild` (tiers: `starter15`, `pro30`, `founders250`, `customBuild`, `launchFix99`, `launchRescue149`, `rescuePlus195`). That triggers the built-in success banner.
-5. Paste each `https://buy.stripe.com/...` link into the matching slot in the `CONFIG` object in `pricing.html` / `medic.html` / `astrid-plan.html` / `app.html` (live links wired 2026-12-20). Commit/republish.
-6. Test in test mode with card `4242 4242 4242 4242`, any future expiry, any CVC. Confirm the redirect banner shows and the payment appears in Stripe.
-7. Recreate the seven links in **live mode** (Founders Pass quantity limit 25 again in live mode), paste those links into `CONFIG`, republish, and run one real small check of each button (do not pay yourself unless you mean to).
+## Deployment
 
-Launch Medic payment links are for **after** the free diagnosis confirms scope and price. The page says so on the buttons; keep that order with real customers.
+Deployed on **GitHub Pages** from the `main` branch root:
+<https://or4cl3-ai-1.github.io/arch1tech-launchmedic/>
 
-## How leads arrive
+Every push to `main` redeploys automatically. To deploy your own copy: fork or clone, then
+**Settings → Pages → Deploy from a branch → `main` / (root)**.
 
-- Diagnosis form: opens the visitor's mail app pre-filled to dgroves003@gmail.com; the lead lands when they press send. A copy is also saved in the visitor's own browser `localStorage` (not visible to you). If a visitor abandons the mail app, no lead is captured — that is the honest limit of a no-backend page.
-- Astrid plans: saved only in the visitor's browser until they buy or email you the exported JSON.
-- Payments: Stripe emails you and shows them in the Stripe dashboard; the buyer lands back on the `?purchased=` banner and is told to email their plan/app details.
+## Security notes
 
-## Limitations (say these plainly)
+- No secret keys, card fields, or credentials anywhere in this repo. Checkout happens entirely
+  on Stripe's hosted pages via Payment Links.
+- The diagnosis forms never ask for passwords or secrets — they open a pre-filled email to
+  the team instead.
+- Bring-your-own API keys, where supported, stay in your browser.
 
-- Dashboard is local to one browser (`localStorage`), beta. No accounts, no cross-device sync, no live agent activity yet.
-- No server-side autonomous agents yet. Astrid here generates and edits plans in-browser; running agents for customers is the paid build/operations step.
-- Lead capture depends on the visitor sending the pre-filled email. A form backend (e.g. a hosted form endpoint) is the first upgrade once traffic is real.
-- Checkout is only as live as the Stripe links pasted into `CONFIG`. Empty slot = honest invoice/diagnosis route, by design.
+## Contact
 
-## Traffic next steps
+Built by **Dustin Groves**, Or4cl3 AI Solutions — an independent AI research and product studio.
+Questions or a stuck app: dgroves003@gmail.com, or use the
+[free diagnosis form](https://or4cl3-ai-1.github.io/arch1tech-launchmedic/medic.html).
 
-Do not spend before the page is public and every button/form is tested on a phone. Then, per the $20 plan (`~/workspace/towers/20-dollar-ad-test-plan.md`): Meta Ads direct, $5/day for 4 days, hard stop at $20, aimed at the free diagnosis (Launch Medic door) and the Astrid free plan. Kill rules: no clicks after $10, or clicks with zero form starts after $20 — fix offer/page before another dollar. In parallel, free intent traffic: Fiverr gig listing and answering stuck-founder posts. Fiverr Ads unlock at Level 1 seller; earn that first.
+---
 
-## Site pages
-
-- `index.html` — short homepage: hero, two door cards (Astrid / Launch Medic), Lab tiles, pricing teaser. Stripe `?purchased=` banner handling.
-- `astrid-plan.html` — Astrid free-plan flow (6 questions) + local My Agents dashboard (`arch1tech_plans` localStorage).
-- `medic.html` — Launch Medic: what we fix, labelled example diagnosis, how it works, free diagnosis form (`launchmedic_leads`), prices with live Stripe links.
-- `pricing.html` — full pricing with live Stripe CONFIG links (7 live `buy.stripe.com` links; see `stripe-live-links.json`).
-- `faq.html` — expanded FAQ grouped by Arch1tech/Astrid, pricing/billing, custom build, Launch Medic, integrations/roadmap, privacy/keys.
-- `compare.html` — honest competitor comparison vs Lindy, Gumloop, Relevance AI, Tasklet. Facts checked December 2026 with source links; prices change. Rows where competitors win today are stated.
-- `blog.html` + `blog-free-plans.html`, `blog-launch-blockers.html`, `blog-prompt-is-the-product.html` — starter posts, December 2026, Or4cl3 byline, no invented metrics or testimonials.
-- `roadmap.html` — builder-stack integrations (GitHub, Hugging Face, E2B, Colab/Kaggle, Unsloth), all labelled coming, not live.
-- `contact.html`, `privacy.html`, `terms.html` — contact routes and plain-language privacy/terms (not legal advice).
-- `404.html` — branded not-found page. `sitemap.xml` / `robots.txt` — domain set to the live GitHub Pages URL.
-- `assets/` — supplied Arch1tech logo and Or4cl3 mark, used as-is.
-
-Publish: upload all `.html` files, `sitemap.xml`, `robots.txt`, and the `assets/` folder together.
+<div align="center">
+<img src="assets/or4cl3-mark.png" alt="Or4cl3 mark" width="72" />
+<br />
+<sub>by Or4cl3 AI Solutions</sub>
+</div>
