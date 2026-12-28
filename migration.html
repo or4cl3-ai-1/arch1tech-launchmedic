@@ -273,7 +273,7 @@ $("diagnosis-form").addEventListener("submit",function(ev){
   if(!ok)return;
   var lead={builtWith:built,category:category,description:desc,linkOrError:link,email:email,createdAt:new Date().toISOString(),source:"Launch Medic shutdown migration"};
   var leads=read("launchmedic_leads",[]);leads.unshift(lead);store("launchmedic_leads",leads);
-  var subject=Launch Medic shutdown migration — "+built+" / "+category;
+  var subject="Launch Medic shutdown migration — "+built+" / "+category;
   var body="Built with: "+built+"\nWhat is broken: "+category+"\n\nDescription:\n"+desc+"\n\nApp link or error:\n"+(link||"(none provided)")+"\n\nReply to: "+email+"\n\nI understand: free diagnosis first, price confirmed before payment ($99 launch promotion for the first 20 customers, then $149, Rescue Plus $195).";
   window.location.href="mailto:"+CONFIG.contactEmail+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
   var done=$("diagnosis-done");
