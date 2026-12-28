@@ -160,7 +160,7 @@ section.tight{padding:26px 0}
           <p class="error" id="err-email">Enter a valid email so we can send the diagnosis.</p>
           <div style="height:14px"></div>
           <button type="submit" class="btn block">Request free diagnosis</button>
-          <p class="small muted">Submitting opens a pre-filled email to us from your mail app and saves a copy on this device. No card, no payment at this step.</p>
+          <p class="small muted">Your request is delivered to us by FormSubmit, an outside form service, and a copy is saved on this device. No card, no payment at this step.</p>
         </form>
         <div id="diagnosis-done" class="banner" role="status"></div>
       </div>
@@ -266,11 +266,24 @@ $("diagnosis-form").addEventListener("submit",function(ev){
   var leads=read("launchmedic_leads",[]);leads.unshift(lead);store("launchmedic_leads",leads);
   var subject="Launch Medic free diagnosis — "+built+" / "+category;
   var body="Built with: "+built+"\nWhat is broken: "+category+"\n\nDescription:\n"+desc+"\n\nApp link or error:\n"+(link||"(none provided)")+"\n\nReply to: "+email+"\n\nI understand: free diagnosis first, price confirmed before payment ($99 launch promotion for the first 20 customers, then $149, Rescue Plus $195).";
-  window.location.href="mailto:"+CONFIG.contactEmail+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
-  var done=$("diagnosis-done");
-  done.innerHTML="<strong>Diagnosis requested — thank you.</strong><br>Your mail app should open with the request pre-filled; press send to deliver it to "+CONFIG.contactEmail+". A copy was saved on this device.<br><br><strong>What happens next:</strong> we review what you sent, reply by email with whether it is fixable, and confirm the exact price before any payment — $99 launch slot, $149, or $195. If we cannot fix it, you pay nothing. Standard fix ships in 48 hours from your go-ahead.";
-  done.classList.add("show");
-  done.scrollIntoView({behavior:"smooth",block:"center"});
+  var mailto="mailto:"+CONFIG.contactEmail+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+  var next="<br><br><strong>What happens next:</strong> we review what you sent, reply by email with whether it is fixable, and confirm the exact price before any payment ($99 launch slot, $149, or $195). If we cannot fix it, you pay nothing. Standard fix ships in 48 hours from your go-ahead.";
+  var form=$("diagnosis-form"), btn=form.querySelector("button[type=submit]"), label=btn.textContent, done=$("diagnosis-done");
+  function show(html){done.innerHTML=html;done.classList.add("show");done.scrollIntoView({behavior:"smooth",block:"center"});}
+  btn.disabled=true;btn.textContent="Sending...";
+  var stop=new AbortController(), timer=setTimeout(function(){stop.abort();},15000);
+  fetch("https://formsubmit.co/ajax/"+CONFIG.contactEmail,{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Accept":"application/json"},
+    body:JSON.stringify({_subject:subject,_template:"table",email:email,built_with:built,problem:category,description:desc,app_link_or_error:link||"(none provided)",page:location.pathname}),
+    signal:stop.signal
+  }).then(function(r){return r.json().then(function(d){if(!r.ok||String(d.success)!=="true")throw new Error(d.message||"not sent");});})
+  .then(function(){
+    show("<strong>Request sent, thank you.</strong><br>We will reply to "+esc(email)+"."+next);
+    form.reset();
+  }).catch(function(){
+    show("<strong>Your request has not been sent yet.</strong><br>The form could not deliver it. <a href=\""+esc(mailto)+"\">Open it as an email</a> and press send, or write to "+esc(CONFIG.contactEmail)+". Your answers are still in the form.");
+  }).then(function(){clearTimeout(timer);btn.disabled=false;btn.textContent=label;});
 });
 </script>
 <script src="assets/shell.js"></script>
